@@ -95,6 +95,8 @@ gh run view RUN_ID --log-failed
 gh run download RUN_ID -n pictures-ubuntu-latest     # only after a failure, kept 3 days
 ```
 
+`system=macos-intel` runs on an Intel Mac, for when GitHub has no other free.
+
 Look at `failed-….png` first: it is the window when the test failed. Then the panel's text in the log. These machines have no graphics card and are slow, so a timeout on one system may be only that. Never weaken a check to get green.
 
 ## Changing something

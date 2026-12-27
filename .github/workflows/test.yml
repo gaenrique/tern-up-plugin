@@ -9,7 +9,7 @@ on:
       system:
         description: Where to run
         type: choice
-        options: [all, windows, macos, ubuntu]
+        options: [all, windows, macos, macos-intel, ubuntu]
         default: all
       tests:
         description: Names of tests, or empty for all
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.system && inputs.system != 'all' && format('["{0}-latest"]', inputs.system) || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.system == 'macos-intel' && '["macos-15-intel"]' || inputs.system && inputs.system != 'all' && format('["{0}-latest"]', inputs.system) || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -37,7 +37,7 @@ jobs:
         shell: bash
     env:
       STENCIL_GPU_API: ${{ startsWith(matrix.os, 'windows') && 'd3d11' || startsWith(matrix.os, 'macos') && 'metal' || 'vulkan' }}
-      FILE: ${{ startsWith(matrix.os, 'windows') && 'windows-x86_64-setup.exe' || startsWith(matrix.os, 'macos') && 'macos-arm64.zip' || 'linux-x86_64.tar.gz' }}
+      FILE: ${{ startsWith(matrix.os, 'windows') && 'windows-x86_64-setup.exe' || matrix.os == 'macos-15-intel' && 'macos-x86_64.zip' || startsWith(matrix.os, 'macos') && 'macos-arm64.zip' || 'linux-x86_64.tar.gz' }}
     steps:
       - uses: actions/checkout@v4
         with:
