@@ -1,0 +1,13 @@
+# The commands are there, and the panels fit a narrow window and work by keyboard.
+size 420 640
+ready
+palette "Install a setup"
+key Enter
+type "nonsense"
+key Enter
+click ".tu-text.bad"
+shot narrow-ask
+key Escape
+palette "Undo the last install"
+key Enter
+click ".tu-foot .tu-button"

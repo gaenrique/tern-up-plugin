@@ -1,0 +1,748 @@
+{
+ "about": "Made with checkThemeSource and themeAppearance of tern-up's site: what it answers.",
+ "themes": [
+  {
+   "source": ":root{--accent:#fff}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --accent: #fff",
+   "ok": false
+  },
+  {
+   "source": "",
+   "ok": false
+  },
+  {
+   "source": "   ",
+   "ok": false
+  },
+  {
+   "source": "hello world",
+   "ok": false
+  },
+  {
+   "source": "{",
+   "ok": false
+  },
+  {
+   "source": "}",
+   "ok": false
+  },
+  {
+   "source": ":root{}",
+   "ok": false
+  },
+  {
+   "source": "color: red;",
+   "ok": false
+  },
+  {
+   "source": ":root{color:red}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root{--x:}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@import \"dark-gruvbox\";\n:root{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@import \"dark-gruvbox\"; @import \"nord\";",
+   "ok": false
+  },
+  {
+   "source": "@import 'light-github';:root{--a:1}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "/* hi */ @import \"titanium\";\n:root{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@import \"campfire\";:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@import url(\"x\");:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@import \"dark-gruvbox\" screen;:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@import \"dark-nord\":root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@import\" Dark-Nord \" ;:root{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root{--a:1} @import \"nord\";",
+   "ok": false
+  },
+  {
+   "source": "@import \"../../x\";:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@IMPORT 'nord';:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@import 'dark-nord\";:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; background: url(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; background: URL (x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; background: u/**/rl(x) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; background: \\75rl(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; --b: ur; background: var(--b)l(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; --b: var(--c)l(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; --b: var(--c) l(x) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; background: light-dark(ur,ur)l(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; background: light-dark(red, blue) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: var(--c)(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: var(--c)-x }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: var(--c)é }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: calc(var(--c)*2) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: VAR(--c)x }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: image-set('a.png' 1x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: -webkit-image-set('a' 1x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: src('x') }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: image(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: element(#x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: cross-fade(a,b) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: expression(1) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: paint(x) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: my-image(x) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: éimage(x) }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; /* url(x) */ }",
+   "ok": false
+  },
+  {
+   "source": "/* url(x) */ :root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "/* it's */ :root{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: 1 /* it's */ 2 }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: 1 /* fine */ 2 }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: (1 /* no */ 2) }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: calc(1*/* x */2) }",
+   "ok": false
+  },
+  {
+   "source": "/* open :root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; b: 'x' /* }",
+   "ok": false
+  },
+  {
+   "source": "/**/:root{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "/*/*/:root{--a:1}*/",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a/**/b{--a:1}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; b: 2*/**/3 }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: '/*' }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: \"*/\" }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: 'a\\'b' }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; content: 'a }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: 'a\nb' }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: '\\ }",
+   "ok": false
+  },
+  {
+   "source": ":root { --a: 1; content: \"url\" }",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { --a: 1; content: 'a\\\nb' }",
+   "ok": false
+  },
+  {
+   "source": "@media (min-width: 1px) {:root{--a:1}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@charset 'x';:root{--a:1}",
+   "ok": false
+  },
+  {
+   "source": "@namespace url(x);",
+   "ok": false
+  },
+  {
+   "source": "@font-face{font-family:x}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@supports (a:b){a{b:c}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@keyframes x{0%{a:b} to{c:d}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@layer a,b; a{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@MEDIA print{a{b:c}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@{a{b:c}}",
+   "ok": false
+  },
+  {
+   "source": "@media print",
+   "ok": false
+  },
+  {
+   "source": "@property --x{syntax:'*'}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@page{a:b}",
+   "ok": false
+  },
+  {
+   "source": "@-webkit-keyframes x{from{a:b}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a[b='c']{d:e}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a[b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a]{b:c}",
+   "ok": false
+  },
+  {
+   "source": "a){b:c}",
+   "ok": false
+  },
+  {
+   "source": "a(b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a:not(.b){c:d}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "[role='tab'][aria-selected='true']{font-weight:600}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c;;d:e}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{;}",
+   "ok": false
+  },
+  {
+   "source": "a{b:c}d",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}d;",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b}",
+   "ok": false
+  },
+  {
+   "source": "a{b:}",
+   "ok": false
+  },
+  {
+   "source": "a{--b:}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{--b}",
+   "ok": false
+  },
+  {
+   "source": "a{b/**/:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{--b/**/:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:/**/c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:/**/}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{-b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{-1:c}",
+   "ok": false
+  },
+  {
+   "source": "a{1b:c}",
+   "ok": false
+  },
+  {
+   "source": "a{b{c:d}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{--b:{}}",
+   "ok": false
+  },
+  {
+   "source": "a{--b:{c}}",
+   "ok": false
+  },
+  {
+   "source": "a{&:hover{b:c}}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}{d:e}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a!{b:c}",
+   "ok": false
+  },
+  {
+   "source": "a$b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a<b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a=b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a?b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a%b{c:d}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a`b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "<style>a{b:c}</style>",
+   "ok": false
+  },
+  {
+   "source": "a\\b{c:d}",
+   "ok": false
+  },
+  {
+   "source": "a{b:c\\}",
+   "ok": false
+  },
+  {
+   "source": "a{b:c}​",
+   "ok": false
+  },
+  {
+   "source": "a{b:c}‮",
+   "ok": false
+  },
+  {
+   "source": "a{b:'\u0000'}",
+   "ok": false
+  },
+  {
+   "source": "a{b:c} ",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a {b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "é{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{é:c}",
+   "ok": false
+  },
+  {
+   "source": "a{b:é}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}\nd{e:f}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a\t{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "a{b:c}\f",
+   "ok": false
+  },
+  {
+   "source": "a{b:c}\u000b",
+   "ok": false
+  },
+  {
+   "source": ":root{color-scheme:light}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": ":root{color-scheme:light dark}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root{color-scheme:dark}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root { color-scheme : LIGHT }",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "@media print{:root{color-scheme:light}} a{b:c}",
+   "ok": true,
+   "side": null
+  },
+  {
+   "source": ":root,a{color-scheme:light}",
+   "ok": true,
+   "side": null
+  },
+  {
+   "source": ":root{a:b}:root{color-scheme:light;}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": ":root{color-scheme:light}:root{color-scheme:dark}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "@import \"limestone\";a{b:c}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "@import \"light-nord\";a{b:c}",
+   "ok": false
+  },
+  {
+   "source": "@import \"light-github\";:root{color-scheme:dark}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "/* :root{color-scheme:light} */a{b:c}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root{x:'color-scheme:light'}",
+   "ok": true,
+   "side": null
+  },
+  {
+   "source": ":root{color-scheme:lighter}",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": ":root{color-scheme:only light}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": ":root{color-scheme:light",
+   "ok": false
+  },
+  {
+   "source": ":ROOT{color-scheme:light}",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"accent\": \"#fff\"\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"accent\": \"#fff\"\n  },\n  \"terminal\": {\n    \"background\": \"#ffffff\"\n  }\n}\n",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{\n  \"vars\": {\n    \"a\": \"#eee\"\n  },\n  \"terminal\": {\n    \"background\": \"$a\"\n  }\n}\n",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"text\": \"#fff\"\n  },\n  \"export\": {\n    \"pageBg\": 231\n  }\n}\n",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"statusLineBg\": \"#abc\",\n    \"text\": 1\n  }\n}\n",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"a\": \"b\",\n    \"b\": \"#777\"\n  },\n  \"terminal\": {\n    \"background\": \"a\"\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"terminal\": {\n    \"background\": \"#808080\"\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"terminal\": {\n    \"background\": \"#7a7a7a\"\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"terminal\": {\n    \"background\": 244\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"terminal\": {\n    \"background\": 12\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  },
+  {
+   "source": "{\n  \"terminal\": {\n    \"background\": 100\n  }\n}\n",
+   "ok": true,
+   "side": "light"
+  },
+  {
+   "source": "{}",
+   "ok": false
+  },
+  {
+   "source": "{\"colors\":[]}",
+   "ok": false
+  },
+  {
+   "source": "{\"theme\":\"Dark\"}",
+   "ok": false
+  },
+  {
+   "source": "[{\"colors\":{}}]",
+   "ok": false
+  },
+  {
+   "source": "{\n  \"colors\": {\n    \"a\": 1\n  }\n}\n",
+   "ok": true,
+   "side": "dark"
+  }
+ ]
+}

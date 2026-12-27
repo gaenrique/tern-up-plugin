@@ -1,0 +1,19 @@
+schema = 1
+id = "tern-up"
+name = "tern-up"
+version = "1.0.0"
+description = "Share how your Tern looks on tern-up.dev, and install setups from there."
+icon = "image"
+host = "host.luau"
+window = "window.luau"
+
+# Every panel is drawn by this entry. It has no access to files, programs or the network.
+[ui.panel]
+entry = "ui/panel.luau"
+styles = ["ui/panel.css"]
+
+# Only takes a dropped picture: Tern hands dropped files to panes, not to panels.
+[[blocks]]
+id = "drop"
+title = "Drop a picture"
+palette = false

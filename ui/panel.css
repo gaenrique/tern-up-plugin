@@ -1,0 +1,341 @@
+/* Tern's own colors throughout, so that the panel fits every theme. */
+:scope[data-slot="overlay.modal"] .tu-back {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: var(--dim);
+}
+
+.tu-box {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 560px;
+	max-height: 100%;
+	timeline-scope: --tu-body;
+	min-height: 0;
+	border-radius: var(--r-panel);
+	background: var(--bg-6);
+	box-shadow: 0 0 0 1px var(--l3), 0 16px 48px rgba(0, 0, 0, 0.35);
+	color: var(--t1);
+	font: 400 13px/19px var(--sans);
+	outline: none;
+	overflow: hidden;
+}
+
+:scope[data-slot="overlay.panel"] .tu-box {
+	width: 280px;
+}
+
+.tu-test {
+	flex: none;
+	margin: 0;
+	padding: 4px 20px;
+	background: var(--warn-tint);
+	color: var(--warn-ink);
+}
+
+.tu-head {
+	flex: none;
+	padding: 16px 20px 0;
+}
+
+.tu-title {
+	margin: 0;
+	font-size: 16px;
+	line-height: 22px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.tu-by {
+	margin: 0;
+	color: var(--t3);
+	overflow-wrap: anywhere;
+}
+
+.tu-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 12px 20px;
+	scroll-timeline-name: --tu-body;
+}
+
+.tu-text {
+	margin: 0 0 8px;
+	color: var(--t2);
+	overflow-wrap: anywhere;
+}
+
+.tu-text.warn {
+	padding: 8px 12px;
+	border-radius: var(--r-ctl);
+	background: var(--warn-tint);
+	color: var(--t1);
+}
+
+.tu-text.bad {
+	color: var(--bad-ink);
+}
+
+.tu-text.small {
+	color: var(--t3);
+	font-size: 12px;
+	line-height: 17px;
+}
+
+.tu-heading {
+	margin: 14px 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.tu-picture {
+	width: 100%;
+	margin: 0 0 8px;
+	border-radius: var(--r-ctl);
+	box-shadow: 0 0 0 1px var(--l2);
+	background-size: contain;
+	background-position: center;
+	background-repeat: no-repeat;
+}
+
+.tu-change {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	padding: 5px 0;
+	border-top: 1px solid var(--l1);
+}
+
+.tu-name {
+	flex: 1 1 150px;
+	color: var(--t2);
+	overflow-wrap: anywhere;
+}
+
+.tu-values {
+	flex: 1 1 200px;
+	overflow-wrap: anywhere;
+}
+
+.tu-from,
+.tu-arrow {
+	color: var(--t3);
+}
+
+.tu-arrow {
+	margin: 0 6px;
+}
+
+.tu-list {
+	margin: 0 0 8px;
+	padding: 0 0 0 18px;
+	color: var(--t2);
+	overflow-wrap: anywhere;
+}
+
+.tu-row,
+.tu-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.tu-row {
+	margin: 0 0 8px;
+}
+
+.tu-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0 0 8px;
+}
+
+.tu-foot {
+	position: relative;
+	flex: none;
+	justify-content: flex-end;
+	align-items: center;
+	padding: 12px 20px 16px;
+	border-top: 1px solid var(--l2);
+}
+
+.tu-note {
+	margin: 0 auto 0 0;
+	color: var(--t3);
+}
+
+/* Follows the body's scrolling: there from the start, gone at the end. With nothing to scroll the animation does nothing. */
+.tu-more {
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+	right: 0;
+	padding: 20px 0 4px;
+	background: linear-gradient(transparent, var(--bg-6) 70%);
+	color: var(--t2);
+	font-size: 12px;
+	text-align: center;
+	pointer-events: none;
+	opacity: 0;
+	animation: tu-more linear both;
+	animation-timeline: --tu-body;
+}
+
+@keyframes tu-more {
+	0%,
+	96% {
+		opacity: 1;
+	}
+
+	100% {
+		opacity: 0;
+	}
+}
+
+.tu-button,
+.tu-check {
+	min-height: 28px;
+	margin: 0;
+	padding: 4px 12px;
+	border: 0;
+	border-radius: var(--r-ctl);
+	background: var(--fill-2);
+	color: var(--t1);
+	font: 500 13px/19px var(--sans);
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.tu-choices .tu-button,
+.tu-check {
+	text-align: left;
+}
+
+.tu-check {
+	display: block;
+	width: 100%;
+	margin: 0 0 8px;
+	background: transparent;
+	padding: 4px 0;
+}
+
+.tu-button:hover {
+	background: var(--fill-3);
+}
+
+.tu-button.main {
+	background: var(--accent-fill);
+	color: #fff;
+}
+
+.tu-button[disabled],
+.tu-button[aria-disabled="true"] {
+	opacity: 0.5;
+}
+
+.tu-button:focus-visible,
+.tu-check:focus-visible,
+.tu-field:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.tu-field {
+	box-sizing: border-box;
+	width: 100%;
+	height: 32px;
+	margin: 0 0 8px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: var(--r-ctl);
+	background: var(--bg-1);
+	box-shadow: 0 0 0 1px var(--l3);
+	color: var(--t1);
+	font: 400 13px/19px var(--sans);
+}
+
+/* The card also asks whether to keep a new theme. A theme wins over every style sheet, but not over a running animation.
+   It could still turn the animation off; then the time that runs out is what helps. */
+:scope[data-slot="overlay.panel"] .tu-back,
+:scope[data-slot="overlay.panel"] .tu-box,
+:scope[data-slot="overlay.panel"] .tu-head,
+:scope[data-slot="overlay.panel"] .tu-body,
+:scope[data-slot="overlay.panel"] .tu-foot,
+:scope[data-slot="overlay.panel"] .tu-title,
+:scope[data-slot="overlay.panel"] .tu-text,
+:scope[data-slot="overlay.panel"] .tu-button {
+	animation: tu-there 1s linear infinite both paused;
+}
+
+:scope[data-slot="overlay.panel"] .tu-box {
+	animation-name: tu-there, tu-card;
+}
+
+:scope[data-slot="overlay.panel"] .tu-button {
+	animation-name: tu-there, tu-button;
+}
+
+:scope[data-slot="overlay.panel"] .tu-button.main {
+	animation-name: tu-there, tu-button, tu-main;
+}
+
+:scope[data-slot="overlay.panel"] .tu-button[aria-disabled="true"] {
+	animation-name: tu-there, tu-button, tu-waits;
+}
+
+:scope[data-slot="overlay.panel"] .tu-more {
+	display: none;
+}
+
+@keyframes tu-there {
+	from,
+	to {
+		visibility: visible;
+		opacity: 1;
+		transform: none;
+		filter: none;
+		color: var(--t1);
+		font-size: 13px;
+		line-height: 19px;
+	}
+}
+
+@keyframes tu-card {
+	from,
+	to {
+		width: 280px;
+		background-color: var(--bg-6);
+	}
+}
+
+@keyframes tu-button {
+	from,
+	to {
+		height: 28px;
+		padding: 4px 12px;
+		background-color: var(--fill-2);
+	}
+}
+
+@keyframes tu-main {
+	from,
+	to {
+		background-color: var(--accent-fill);
+	}
+}
+
+@keyframes tu-waits {
+	from,
+	to {
+		background-color: var(--l2);
+		color: var(--t3);
+	}
+}

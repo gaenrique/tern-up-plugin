@@ -1,0 +1,99 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Where to run
+        type: choice
+        options: [all, windows, macos, ubuntu]
+        default: all
+      tests:
+        description: Names of tests, or empty for all
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  TERN: 1.0.4
+  STENCIL_GPU: cpu
+  STENCIL_LOG: info
+  PYTHONUTF8: 1
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.system && inputs.system != 'all' && format('["{0}-latest"]', inputs.system) || '["windows-latest", "macos-latest", "ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      STENCIL_GPU_API: ${{ startsWith(matrix.os, 'windows') && 'd3d11' || startsWith(matrix.os, 'macos') && 'metal' || 'vulkan' }}
+      FILE: ${{ startsWith(matrix.os, 'windows') && 'windows-x86_64-setup.exe' || startsWith(matrix.os, 'macos') && 'macos-arm64.zip' || 'linux-x86_64.tar.gz' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Tern
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="Tern-$TERN-$FILE"
+          gh release download "v$TERN" --repo stencil-hq/tern --pattern "$file"
+          gh attestation verify "$file" --repo stencil-hq/tern
+          mv "$file" "$RUNNER_TEMP/"
+
+      - name: Install Tern (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -Wait "$env:RUNNER_TEMP/Tern-$env:TERN-$env:FILE" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER'
+          "TERN_EXE=$env:LOCALAPPDATA\Programs\Tern\tern.exe" >> $env:GITHUB_ENV
+
+      - name: Install Tern (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k "$RUNNER_TEMP/Tern-$TERN-$FILE" /Applications
+          echo "TERN_EXE=/Applications/Tern.app/Contents/MacOS/tern" >> "$GITHUB_ENV"
+
+      - name: Install Tern (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb openbox mesa-vulkan-drivers xdg-utils desktop-file-utils
+          tar -xzf "$RUNNER_TEMP/Tern-$TERN-$FILE" -C "$HOME"
+          echo "TERN_EXE=$HOME/tern/tern" >> "$GITHUB_ENV"
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          Xvfb :99 -screen 0 1600x1000x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          sleep 2
+          DISPLAY=:99 openbox > "$RUNNER_TEMP/openbox.log" 2>&1 &
+
+      - name: The plugin in real windows
+        env:
+          TESTS: ${{ inputs.tests }}
+          TERN_UP_PICTURES: ${{ runner.temp }}/pictures
+        run: python tests/run.py $TESTS
+
+      - name: Real links through the system
+        if: ${{ !cancelled() }}
+        run: python tests/system_links.py
+
+      - name: Keep the pictures
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.os }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
