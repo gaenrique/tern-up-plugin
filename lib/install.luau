@@ -51,9 +51,9 @@ local function undone(cx: any, left: { string }?, problem: string?, copies: stri
 	panel.show({ title = "Undone", blocks = blocks, buttons = { CLOSE } }, { close = panel.close })
 end
 
-local function undo(cx: any)
+local function undo(cx: any, number: number)
 	panel.wait("Undoing…", 40000, "Choose “Undo the last install” in the command palette to try again.")
-	installs.undo(cx, undone)
+	installs.undo(cx, number, undone)
 end
 
 -- The palette command: what the last install would give back, and a button to do it.
@@ -86,7 +86,12 @@ function install.undo_last(cx: any)
 		title = `Undo “{plan.record.title}”?`,
 		blocks = blocks,
 		buttons = { { id = "close", label = "Cancel" }, { id = "undo", label = "Undo", main = true } },
-	}, { close = panel.close, undo = undo })
+	}, {
+		close = panel.close,
+		undo = function(cx2)
+			undo(cx2, plan.record.number)
+		end,
+	})
 end
 
 local apply: (cx: any, setup: any) -> ()
@@ -127,6 +132,9 @@ end
 local function ask_to_keep(record: installs.Record, again: { label: string, run: (cx: any) -> () }, grace: number)
 	counting = record
 	local answered = false
+	local card: number? = nil
+	-- Worked out once and then counted by a clock that nobody can set.
+	local ends = tern.now() + math.min((record.back_at :: number) - os.time(), installs.TO_DECIDE) * 1000
 	local function decided(): boolean
 		local last = installs.last()
 		return answered or not last or last.number ~= record.number or not last.back_at
@@ -134,12 +142,16 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 	local function tick(cx: any)
 		if decided() then
 			counting = if counting == record then nil else counting
+			-- Another window decided.
+			if panel.is(card) then
+				panel.close()
+			end
 			return
 		end
-		local left = math.min((record.back_at :: number) - os.time(), installs.TO_DECIDE)
+		local left = math.ceil((ends - tern.now()) / 1000)
 		if left <= -grace then
 			counting = nil
-			installs.undo(cx, function(cx2, stays, problem, copies)
+			installs.undo(cx, record.number, function(cx2, stays, problem, copies)
 				if problem then
 					undone(cx2, nil, problem)
 				else
@@ -150,7 +162,7 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 		end
 		-- In the corner, without the keys: they stay with the terminal, so that nobody keeps a theme that hides everything
 		-- by typing on.
-		panel.card({
+		card = panel.card({
 			title = "Keep this look?",
 			blocks = {
 				text(`Tern now wears “{record.title}”.`),
@@ -160,8 +172,13 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 			buttons = { { id = "close", label = "Go back" }, { id = "keep", label = "Keep it", main = true, settles = true } },
 		}, {
 			close = function(cx2)
+				-- The card can be a moment behind what another window decided.
+				if decided() then
+					panel.close()
+					return
+				end
 				answered, counting = true, nil
-				undo(cx2)
+				undo(cx2, record.number)
 			end,
 			keep = install.keep,
 		})
@@ -170,9 +187,15 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 	tern.timer(0, tick)
 end
 
--- When a window opens: an install that nobody kept, or that Tern's end cut short, goes back. In another window it may
+local looked = false
+
+-- When a window opens or the plugin is loaded again: an install that nobody kept, or that Tern's end cut short, goes back. In another window it may
 -- still be going on, so its time has to be over.
-function install.look_after(cx: any)
+function install.look_after(_: any)
+	if looked then
+		return
+	end
+	looked = true
 	local last = installs.last()
 	if not last or not last.back_at then
 		return
@@ -191,7 +214,7 @@ function install.look_after(cx: any)
 	tern.timer(math.max(0, left) * 1000, function(cx2)
 		local now = installs.last()
 		if now and now.number == last.number and now.back_at then
-			installs.undo(cx2, function(cx3, stays, problem, copies)
+			installs.undo(cx2, last.number, function(cx3, stays, problem, copies)
 				if problem then
 					panel.say("Not undone", problem)
 				elseif panel.is_open() then
@@ -222,7 +245,12 @@ local function installed(plan: installs.Plan, record: installs.Record?, problem:
 		title = "Installed",
 		blocks = blocks,
 		buttons = { { id = "undo", label = "Undo" }, { id = "close", label = "Keep it", main = true } },
-	}, { close = panel.close, undo = undo })
+	}, {
+		close = panel.close,
+		undo = function(cx)
+			undo(cx, (record :: installs.Record).number)
+		end,
+	})
 end
 
 function apply(cx: any, setup: any)

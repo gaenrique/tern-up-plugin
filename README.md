@@ -67,8 +67,12 @@ Only `https://tern-up.dev`, and only when you ask:
 - Continue in Share sends what the panel shows, together with your system and Tern version. tern-up keeps that as a
   private draft for a short time.
 
-There are no statistics, and it never logs in or posts for you. The link to your draft goes to your browser as part of a
-command. On a Mac or Linux computer that you share, other accounts could see it there for a moment.
+The plugin sends nothing to count what you do. But when you choose Apply on a setup with a background, tern-up.dev sees
+that picture being downloaded and adds one to the setup's public count; to count you only once, it keeps a scrambled
+code made from your IP address for about a day, not the address itself. The plugin never logs in or posts for you.
+
+The link to your draft goes to your browser as part of a command. On a Mac or Linux computer that you share, other
+accounts could see it there for a moment.
 
 ### The program it runs
 

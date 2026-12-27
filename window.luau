@@ -149,6 +149,8 @@ tern.chrome.widget("share", {
 	end,
 })
 
+-- A window that is already open doesn't start again when the plugin is updated.
+tern.timer(1000, install.look_after)
 tern.on("window_start", function(cx)
 	install.look_after(cx)
 	-- Once, ever.

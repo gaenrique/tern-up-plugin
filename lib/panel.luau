@@ -122,8 +122,15 @@ function panel.show(model: Model, on: Handlers)
 end
 
 -- A small card in the corner that leaves the window usable.
-function panel.card(model: Model, on: Handlers)
+-- Returns what `panel.is` knows it by.
+function panel.card(model: Model, on: Handlers): number
 	mount("overlay.panel", model, on)
+	return current
+end
+
+-- Whether what `panel.card` returned is still what is shown.
+function panel.is(shown: number?): boolean
+	return slot ~= nil and shown == current
 end
 
 -- Says that something is going on. If nothing else was shown after `ms`, it ends in `late`. `cancel` is what its

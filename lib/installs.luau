@@ -360,16 +360,24 @@ local function former_theme(undo: Undo): (string?, string?)
 	return nil, nil
 end
 
--- Takes the last install back. `done` gets what was left as it is and, if there are any then, where the copies of the
+-- Takes install `number` back, if it is still the last one: another window may have undone or added some since the person
+-- was asked. `done` gets what was left as it is and, if there are any then, where the copies of the
 -- files from before are; or nil and what went wrong.
-function installs.undo(cx: any, done: (cx: any, left: { string }?, problem: string?, copies: string?) -> ())
-	local undo = installs.plan_undo(cx) :: Undo
+function installs.undo(
+	cx: any,
+	number: number,
+	done: (cx: any, left: { string }?, problem: string?, copies: string?) -> ()
+)
+	local undo = installs.plan_undo(cx)
+	if not undo or undo.record.number ~= number then
+		done(cx, nil, `Your installs changed in another window meanwhile. {SAFE}`)
+		return
+	end
 	-- The person's files come back first and ours go last, so that no setting ever names a theme that isn't there.
 	local first, last = {}, {}
 	for _, change in undo.files do
 		table.insert(if change.bytes then first else last, change)
 	end
-	local number = undo.record.number
 	local back, problem, stuck = files.swap(first)
 	if not back then
 		done(cx, nil, `A file couldn't be put back. ({problem}) {if #stuck > 0 then stuck_note(number, stuck) else SAFE}`)

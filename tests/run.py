@@ -403,6 +403,112 @@ def way_back():
         same_look(t.look(), before)
 
 
+def two_windows():
+    """The question in one window never touches another install than its own, whatever the other window decided."""
+    site = fake_site.Site()
+    site.setup(A, title="First", theme=("one", "css", NIGHT), settings={"font_size": 17})
+    site.setup(B, title="Second", theme=("two", "css", NIGHT), settings={"font_size": 19})
+    def titles():
+        return [r["title"] for r in t.store().get("installs", [])]
+    def second_window():
+        t.do("plugins run new_window")
+        until(lambda: t.ctl("target window").get("ok"), "the second window")
+    def ask_in_both():
+        install(t, A)
+        preview(t, B)
+        t.press("Apply")
+        t.sees("unless you keep it")
+        second_window()
+        t.sees("unless you keep it")
+        until(lambda: t.do("tree .tu-foot button:not([aria-disabled=true])")["count"] == 2, "its buttons to work")
+        t.do("target main")
+    for answer, installed, theme in (("Go back", ["First"], "one"), ("Keep it", ["First", "Second"], "two")):
+        with Tern(site, {"font_size": 14}) as t:
+            t.start()
+            ask_in_both()
+            t.press(answer)
+            until(lambda: titles() == installed and "back_at" not in t.store()["installs"][-1], "the answer")
+            # At once, while the other card may still be there.
+            t.do("target window")
+            for _ in range(8):
+                for button in t.do("tree .tu-foot button")["nodes"]:
+                    if button["text"] == "Go back":
+                        x, y, w, h = button["rect"]
+                        t.do(f"click {x + w / 2} {y + h / 2}")
+                time.sleep(0.1)
+            time.sleep(4)
+            assert titles() == installed and t.settings()["theme_dark"] == theme, (answer, titles(), t.settings())
+            assert t.panels() == 0, (answer, t.panel())
+    # "Undo the last install" undoes what its dialog names, or nothing. All windows share the store.
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        install(t, A)
+        install(t, B)
+        t.run("undo")
+        t.sees("Undo “Second”?")
+        [store] = t.home.rglob("plugin-data/tern-up/kv.json")
+        values = json.loads(store.read_text(encoding="utf8"))
+        values["installs"].pop()
+        store.write_text(json.dumps(values), encoding="utf8")
+        before = t.look()
+        t.press("Undo")
+        t.sees("Not undone")
+        assert titles() == ["First"], titles()
+        same_look(t.look(), before)
+
+
+def odd_clock():
+    """Setting the clock back while Tern asks doesn't keep a theme."""
+    site = fake_site.Site()
+    site.setup(A, theme=("one", "css", NIGHT), settings={"font_size": 17})
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        before = t.look()
+        preview(t, A)
+        t.press("Apply")
+        t.sees("unless you keep it")
+        t.stop()
+        [store] = t.home.rglob("plugin-data/tern-up/kv.json")
+        values = json.loads(store.read_text(encoding="utf8"))
+        values["installs"][-1]["back_at"] += 86400
+        store.write_text(json.dumps(values), encoding="utf8")
+        t.start()
+        t.sees("unless you keep it", 10)
+        until(lambda: not t.store().get("installs"), "the look from before", 40)
+        same_look(t.look(), before)
+
+
+def update_while_asking():
+    """Updating the plugin during the question: it is asked again, and the theme still goes back by itself."""
+    site = fake_site.Site()
+    site.setup(A, theme=("one", "css", NIGHT), settings={"font_size": 17})
+    with Tern(site, {"font_size": 14}) as t:
+        source = t.home / "tern-up-plugin"
+        t.cli("plugin", "unlink", "tern-up")
+        t.cli("plugin", "install", source)
+        assert t.exit_code == 0
+        t.start()
+        before = t.look()
+        for keeps in (False, True):
+            preview(t, A)
+            t.press("Apply")
+            t.sees("unless you keep it")
+            t.cli("plugin", "install", source, "--force")
+            assert t.exit_code == 0
+            time.sleep(3)
+            t.sees("unless you keep it", 5)
+            if keeps:
+                t.press("Keep it")
+                t.gone()
+                time.sleep(35)
+                assert t.settings()["theme_dark"] == "one"
+            else:
+                until(lambda: not t.store().get("installs"), "the look from before", 40)
+                same_look(t.look(), before)
+                t.press("Close")
+                t.gone()
+
+
 def write_protected():
     """When files can't be written, the panel says so and nothing is lost."""
     site = fake_site.Site()
@@ -791,7 +897,7 @@ def looks():
                 undo(t)
 
 
-ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, background, newer_site, undo_without_former_theme, crash, way_back, write_protected, errors, links, share,
+ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
        share_choices, nothing_to_share, large, connect, looks]
 
 if __name__ == "__main__":
