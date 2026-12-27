@@ -129,6 +129,9 @@ class Tern:
         for made in self.home.rglob("shaders"):
             if not SHADERS.exists() and made.is_dir():
                 shutil.copytree(made, SHADERS, dirs_exist_ok=True)
+        if WINDOWS:
+            # Tern keeps a folder there, named after its socket.
+            shutil.rmtree(pathlib.Path(tempfile.gettempdir()) / f"tern-up-tests-{self.home.name}.prompt", ignore_errors=True)
         for _ in range(20):
             shutil.rmtree(self.home, ignore_errors=True)
             if not self.home.exists():

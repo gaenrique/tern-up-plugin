@@ -123,7 +123,8 @@ function install.keep()
 	end
 end
 
-local function ask_to_keep(record: installs.Record, setup: any)
+-- `again` is the button of the panel after it went back. `grace` lets another window that asks the same go first.
+local function ask_to_keep(record: installs.Record, again: { label: string, run: (cx: any) -> () }, grace: number)
 	counting = record
 	local answered = false
 	local function decided(): boolean
@@ -136,15 +137,13 @@ local function ask_to_keep(record: installs.Record, setup: any)
 			return
 		end
 		local left = math.min((record.back_at :: number) - os.time(), installs.TO_DECIDE)
-		if left <= 0 then
+		if left <= -grace then
 			counting = nil
 			installs.undo(cx, function(cx2, stays, problem, copies)
 				if problem then
 					undone(cx2, nil, problem)
 				else
-					went_back(record.title, stays, copies, { label = "Apply it again", run = function(cx3)
-						apply(cx3, setup)
-					end })
+					went_back(record.title, stays, copies, again)
 				end
 			end)
 			return
@@ -155,7 +154,7 @@ local function ask_to_keep(record: installs.Record, setup: any)
 			title = "Keep this look?",
 			blocks = {
 				text(`Tern now wears “{record.title}”.`),
-				text(`Going back in {left} s unless you keep it.`, "warn"),
+				text(`Going back in {math.max(0, left)} s unless you keep it.`, "warn"),
 				text("By keyboard: “Keep this look” in the command palette. Undo works later too.", "small"),
 			},
 			buttons = { { id = "close", label = "Go back" }, { id = "keep", label = "Keep it", main = true, settles = true } },
@@ -168,7 +167,7 @@ local function ask_to_keep(record: installs.Record, setup: any)
 		})
 		tern.timer(1000, tick)
 	end
-	tick(nil)
+	tern.timer(0, tick)
 end
 
 -- When a window opens: an install that nobody kept, or that Tern's end cut short, goes back. In another window it may
@@ -176,6 +175,16 @@ end
 function install.look_after(cx: any)
 	local last = installs.last()
 	if not last or not last.back_at then
+		return
+	end
+	local again = {
+		label = "Show it again",
+		run = function(cx2)
+			install.start(cx2, last.id)
+		end,
+	}
+	if last.is_whole and not panel.is_open() then
+		ask_to_keep(last, again, 3)
 		return
 	end
 	local left = math.min(last.back_at - os.time(), 2 * installs.TO_DECIDE) + 3
@@ -188,9 +197,7 @@ function install.look_after(cx: any)
 				elseif panel.is_open() then
 					cx3:toast("info", "Your old look is back", `“{last.title}” wasn't kept.`)
 				else
-					went_back(last.title, stays, copies, { label = "Show it again", run = function(cx4)
-						install.start(cx4, last.id)
-					end })
+					went_back(last.title, stays, copies, again)
 				end
 			end)
 		end
@@ -202,7 +209,12 @@ local function installed(plan: installs.Plan, record: installs.Record?, problem:
 		panel.say("Not installed", problem :: string)
 		return
 	elseif record.back_at then
-		ask_to_keep(record, plan.setup)
+		ask_to_keep(record, {
+			label = "Apply it again",
+			run = function(cx)
+				apply(cx, plan.setup)
+			end,
+		}, 0)
 		return
 	end
 	local blocks = { text(`Tern now wears “{plan.setup.title}”.`), text("To undo it later, choose “Undo the last install” in the command palette.") }
@@ -311,19 +323,7 @@ function preview(cx: any, setup: any)
 			"warn"
 		))
 	end
-	if setup.is_outdated then
-		table.insert(blocks, text(words.UPDATE, "small"))
-	end
-	local buttons = { { id = "page", label = "Show the page" }, { id = "close", label = if nothing then "Close" else "Cancel" } }
-	if not nothing then
-		table.insert(buttons, { id = "apply", label = "Apply", main = true, settles = true })
-	end
-	panel.show({
-		title = if nothing then `“{setup.title}”` else `Install “{setup.title}”?`,
-		by = if setup.author ~= "" then `by {setup.author} · {setup.id}` else setup.id,
-		blocks = blocks,
-		buttons = buttons,
-	}, {
+	local on: any = {
 		close = panel.close,
 		apply = function(cx2)
 			apply(cx2, setup)
@@ -340,7 +340,20 @@ function preview(cx: any, setup: any)
 				end
 			end)
 		end,
-	})
+	}
+	if setup.is_outdated then
+		panel.offer_update(blocks, on)
+	end
+	local buttons = { { id = "page", label = "Show the page" }, { id = "close", label = if nothing then "Close" else "Cancel" } }
+	if not nothing then
+		table.insert(buttons, { id = "apply", label = "Apply", main = true, settles = true })
+	end
+	panel.show({
+		title = if nothing then `“{setup.title}”` else `Install “{setup.title}”?`,
+		by = if setup.author ~= "" then `by {setup.author} · {setup.id}` else setup.id,
+		blocks = blocks,
+		buttons = buttons,
+	}, on)
 end
 
 function install.start(cx: any, id: string)

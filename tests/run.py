@@ -241,6 +241,8 @@ def newer_site():
         t.picture("newer-site")
         assert "14→17" in text and "this plugin doesn't know it yet: Cursor glow; Keybinds, ctrl+shift+f8; Shell." in text, text
         assert command in text and "99" not in text, text
+        t.press("Copy the command")
+        until(lambda: "Command copied" in json.dumps(t.do("tree .toast")), "the command to be copied")
         t.press("Apply")
         t.sees("Tern now wears")
         t.press("Keep it")
@@ -367,6 +369,24 @@ def way_back():
         t.sees("Undone")
         t.press("Close")
         t.gone()
+        same_look(t.look(), before)
+        # Tern starts again when the time is long over.
+        apply(C)
+        t.stop()
+        time.sleep(35)
+        t.start()
+        until(lambda: not t.store().get("installs"), "the look from before", 10)
+        same_look(t.look(), before)
+        t.press("Close")
+        t.gone()
+        # Tern ends during the question: the next window asks again, for the time that is left.
+        apply(B)
+        t.restart()
+        t.sees("unless you keep it", 10)
+        t.run("keep")
+        t.gone()
+        assert "back_at" not in t.store()["installs"][-1]
+        undo(t)
         same_look(t.look(), before)
         # One that is fine: the panel counts down, and Keep it ends that.
         apply(B)

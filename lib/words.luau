@@ -75,11 +75,13 @@ function words.change(change: any): any
 		end
 		return words.value(of)
 	end
-	return { kind = "change", name = words.setting(change.key, change.part), from = value(change.from), to = value(change.to) }
+	local from, to = value(change.from), value(change.to)
+	-- Short forms of two different values can read the same.
+	return { kind = "change", name = words.setting(change.key, change.part), from = from, to = if from == to then "changed" else to }
 end
 
 -- Never from the site: whatever it sends, this is the only command the plugin ever shows.
-words.UPDATE = "A newer version of this plugin is out. To get it, run: tern plugin install github.com/gaenrique/tern-up-plugin --force"
+words.UPDATE = "tern plugin install github.com/gaenrique/tern-up-plugin --force"
 
 -- "1 setting", "3 settings"
 function words.count(n: number, one: string): string

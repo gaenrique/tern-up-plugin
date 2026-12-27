@@ -13,9 +13,9 @@ local installs = {}
 
 -- `sha256` is of what the install put at `path`, nil when it moved the file there out of the way. `copy` holds what was
 -- there before, nil when there was nothing.
--- `back_at` is the time, in Unix seconds, when the install goes back by itself unless someone keeps it before.
+-- `is_whole` says that the install went through. `back_at` is the time, in Unix seconds, when the install goes back by itself unless someone keeps it before.
 export type File = { path: string, sha256: string?, copy: string? }
-export type Record = { number: number, id: string, title: string, files: { File }, settings: { look.Change }, back_at: number? }
+export type Record = { number: number, id: string, title: string, files: { File }, settings: { look.Change }, back_at: number?, is_whole: boolean? }
 
 local function records(): { Record }
 	return tern.kv.get("installs") or {}
@@ -247,6 +247,7 @@ function installs.apply(cx: any, plan: Plan, done: (cx: any, record: Record?, pr
 			for _, change in record.settings do
 				change.to = look.now(cx2, change.key, change.part)
 			end
+			record.is_whole = true
 			record.back_at = if setup.theme then os.time() + installs.TO_DECIDE else nil
 			installed = record
 		end)

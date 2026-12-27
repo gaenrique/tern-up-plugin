@@ -1,5 +1,6 @@
 -- The one panel of this plugin. There is never more than one, whoever asks.
 local site = require("./site")
+local words = require("./words")
 
 local panel = {}
 
@@ -148,6 +149,16 @@ function panel.wait(title: string, ms: number, late: string, cancel: (() -> ())?
 			panel.say("That took too long", late)
 		end
 	end)
+end
+
+-- Adds a quiet line about a newer version to `blocks`, and a button that copies the command, handled in `on`.
+function panel.offer_update(blocks: { any }, on: Handlers)
+	table.insert(blocks, { kind = "text", tone = "small", text = `A newer version of this plugin is out. To get it, run: {words.UPDATE}` })
+	table.insert(blocks, { kind = "buttons", key = "update", items = { { id = "copy-update", label = "Copy the command" } } })
+	on["copy-update"] = function(cx)
+		cx:copy(words.UPDATE)
+		cx:toast("success", "Command copied", "Run it in a terminal.")
+	end
 end
 
 -- One sentence and a button to close it.

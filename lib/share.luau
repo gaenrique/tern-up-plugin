@@ -510,8 +510,15 @@ local function finished(cx: any, url: string, left_out: { string }, is_outdated:
 	if #left_out > 0 then
 		table.insert(blocks, text(`tern-up.dev says it left these out: “{table.concat(left_out, "”, “")}”.`))
 	end
+	local on: any = {
+		close = panel.close,
+		copy = function(cx2)
+			cx2:copy(url)
+			cx2:toast("success", "Link copied")
+		end,
+	}
 	if is_outdated then
-		table.insert(blocks, text(words.UPDATE, "small"))
+		panel.offer_update(blocks, on)
 	end
 	local function show(opened: boolean)
 		local now = table.clone(blocks)
@@ -522,13 +529,7 @@ local function finished(cx: any, url: string, left_out: { string }, is_outdated:
 			title = "Go on in your browser",
 			blocks = now,
 			buttons = { { id = "copy", label = "Copy link" }, { id = "close", label = "Close", main = true } },
-		}, {
-			close = panel.close,
-			copy = function(cx2)
-				cx2:copy(url)
-				cx2:toast("success", "Link copied")
-			end,
-		})
+		}, on)
 	end
 	show(true)
 	programs.open(url, function(ok)

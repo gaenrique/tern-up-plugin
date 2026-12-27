@@ -300,6 +300,8 @@ check("plain", words.plain("a\u{202E}b\n\n c" .. string.rep("x", 9), 6), "ab cxx
 check("not utf8", words.plain("\xff", 5), "")
 check("theme name", words.theme("tokyo-night"), "Tokyo Night")
 check("settings", { words.setting("theme_dark"), words.setting("background.source"), words.setting("keybinds", "f9") }, { "Dark theme", "Background", "Keybinds: f9" })
+local same_words = words.change({ key = "widgets", from = { { x = 1 } }, to = { { x = 2 } } })
+check("a change that reads the same", { same_words.from, same_words.to }, { "1 part", "changed" })
 check("lists", { words.value({ "a", "b" }), words.value({ { x = 1 }, { x = 2 } }), words.value({ x = true }) }, { "a, b", "2 parts", "1 part" })
 
 ---- Files ----
