@@ -223,8 +223,10 @@ def quit_after_undo():
             same_look(t.look(), before)
         # Tern can't save: for a while, everything that undo needs stays.
         install(t, A)
-        protected = (t.config / "settings.json", 0o444) if WINDOWS else (t.config, 0o555)
-        os.chmod(*protected)
+        file = t.config / "settings.json"
+        os.chmod(file, 0o444)
+        if not WINDOWS:
+            os.chmod(t.config, 0o555)  # there, Tern can put a new file in the place of a protected one
         try:
             t.run("undo")
             t.sees("Undo “")
@@ -232,7 +234,8 @@ def quit_after_undo():
             time.sleep(1)
             assert t.store().get("installs") and (t.config / "themes/night-ferry.css").exists(), "gone before the settings were saved"
         finally:
-            os.chmod(protected[0], 0o755)
+            os.chmod(t.config, 0o755)
+            os.chmod(file, 0o644)
 
 
 def background():
