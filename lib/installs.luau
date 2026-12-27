@@ -13,9 +13,11 @@ local installs = {}
 
 -- `sha256` is of what the install put at `path`, nil when it moved the file there out of the way. `copy` holds what was
 -- there before, nil when there was nothing.
+-- `taken` says which window is taking the install back, so that no other one does the same meanwhile.
+type Taken = { since: number, tern: number }
 -- `is_whole` says that the install went through. `back_at` is the time, in Unix seconds, when the install goes back by itself unless someone keeps it before.
 export type File = { path: string, sha256: string?, copy: string? }
-export type Record = { number: number, id: string, title: string, files: { File }, settings: { look.Change }, back_at: number?, is_whole: boolean? }
+export type Record = { number: number, id: string, title: string, files: { File }, settings: { look.Change }, back_at: number?, is_whole: boolean?, taken: Taken? }
 
 local function records(): { Record }
 	return tern.kv.get("installs") or {}
@@ -241,21 +243,27 @@ function installs.apply(cx: any, plan: Plan, done: (cx: any, record: Record?, pr
 			fail(cx2, `Tern didn't take the settings: {refused}`)
 			return
 		end
-		local installed: Record?
-		change_record(number, function(record)
-			-- Tern may have rounded a value. Undo compares with what it made of it.
-			for _, change in record.settings do
-				change.to = look.now(cx2, change.key, change.part)
-			end
-			record.is_whole = true
-			record.back_at = if setup.theme then os.time() + installs.TO_DECIDE else nil
-			installed = record
-		end)
-		if installed then
-			done(cx2, installed, nil)
-		else
-			done(cx2, nil, "Another window undid this install while it was going on. Look at your theme and settings, and install it again if you want it.")
+		-- Tern may have rounded a value. Undo compares with what it made of it.
+		local made = {}
+		for i, change in plan.settings do
+			made[i] = look.now(cx2, change.key, change.part)
 		end
+		look.await_saved(plan.settings, function(cx3)
+			local installed: Record?
+			change_record(number, function(record)
+				for i, change in record.settings do
+					change.to = made[i]
+				end
+				record.is_whole = true
+				record.back_at = if setup.theme then os.time() + installs.TO_DECIDE else nil
+				installed = record
+			end)
+			if installed then
+				done(cx3, installed, nil)
+			else
+				done(cx3, nil, "Another window undid this install while it was going on. Look at your theme and settings, and install it again if you want it.")
+			end
+		end)
 	end
 	local function await(cx2: any, id: string, go_on: (cx: any) -> ())
 		look.await_theme((plan.theme :: any).side, id, function(cx3, there)
@@ -293,6 +301,20 @@ function installs.keep(number: number)
 end
 
 ---- Undoing ----
+
+-- Longer than an undo takes. After that another try is right.
+local TAKEN_MS = 20000
+
+-- When this Tern started, about: what an earlier one was doing no longer counts.
+local function this_tern(): number
+	return os.time() * 1000 - tern.now()
+end
+
+-- Whether a window of this Tern is taking `record` back now.
+function installs.is_taken(record: Record): boolean
+	local taken = record.taken
+	return taken ~= nil and math.abs(taken.tern - this_tern()) < 1500 and tern.now() - taken.since < TAKEN_MS
+end
 
 export type Undo = {
 	record: Record,
@@ -372,7 +394,16 @@ function installs.undo(
 	if not undo or undo.record.number ~= number then
 		done(cx, nil, `Your installs changed in another window meanwhile. {SAFE}`)
 		return
+	elseif installs.is_taken(undo.record) then
+		done(cx, nil, "Another window is taking it back already.")
+		return
 	end
+	local function take(taken: Taken?)
+		change_record(number, function(record)
+			record.taken = taken
+		end)
+	end
+	take({ since = tern.now(), tern = this_tern() })
 	-- The person's files come back first and ours go last, so that no setting ever names a theme that isn't there.
 	local first, last = {}, {}
 	for _, change in undo.files do
@@ -380,6 +411,7 @@ function installs.undo(
 	end
 	local back, problem, stuck = files.swap(first)
 	if not back then
+		take(nil)
 		done(cx, nil, `A file couldn't be put back. ({problem}) {if #stuck > 0 then stuck_note(number, stuck) else SAFE}`)
 		return
 	end
@@ -388,18 +420,22 @@ function installs.undo(
 		local refused = look.set(cx2, undo.settings)
 		if refused then
 			local not_back = files.restore(back)
+			take(nil)
 			done(cx2, nil, `Tern didn't take the settings back: {refused} {if #not_back > 0 then stuck_note(number, not_back) else SAFE}`)
 			return
 		end
-		for _, path in files.restore(last) do
-			table.insert(undo.left, `{path}, which couldn't be removed`)
-		end
-		forget(number)
-		-- With something left, the copies stay too: they may be the only ones of what was there before.
-		if #undo.left == 0 then
-			pcall(tern.fs.remove, folder_of(number))
-		end
-		done(cx2, undo.left, nil, if #undo.left > 0 and #files.list(folder_of(number)) > 0 then folder_of(number) else nil)
+		-- Until the settings are saved, the record and our files stay: if Tern ends before that, undo works again.
+		look.await_saved(undo.settings, function(cx3)
+			for _, path in files.restore(last) do
+				table.insert(undo.left, `{path}, which couldn't be removed`)
+			end
+			forget(number)
+			-- With something left, the copies stay too: they may be the only ones of what was there before.
+			if #undo.left == 0 then
+				pcall(tern.fs.remove, folder_of(number))
+			end
+			done(cx3, undo.left, nil, if #undo.left > 0 and #files.list(folder_of(number)) > 0 then folder_of(number) else nil)
+		end)
 	end
 
 	local side, id = former_theme(undo)

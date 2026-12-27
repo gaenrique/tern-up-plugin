@@ -115,6 +115,8 @@ end
 -- A theme can restyle all of Tern and make it unusable. So an install with one goes back unless the person keeps it in
 -- time. That doesn't depend on the panel, which the theme may have hidden.
 local counting: installs.Record?
+-- The card that asks, as `panel.is` knows it.
+local card: number? = nil
 
 function install.is_counting(): boolean
 	return counting ~= nil
@@ -128,11 +130,28 @@ function install.keep()
 	end
 end
 
+-- The last install that this window tried to take back by itself: only once, as it says why when that fails.
+local tried: number? = nil
+
+-- Takes an install back that nobody kept in time. `again` is the button of the panel after that.
+local function take_back(cx: any, record: installs.Record, again: { label: string, run: (cx: any) -> () })
+	tried = record.number
+	installs.undo(cx, record.number, function(cx2, stays, problem, copies)
+		if problem then
+			undone(cx2, nil, problem)
+		elseif panel.is_open() and not panel.is(card) then
+			cx2:toast("info", "Your old look is back", `“{record.title}” wasn't kept.`)
+		else
+			went_back(record.title, stays, copies, again)
+		end
+	end)
+end
+
 -- `again` is the button of the panel after it went back. `grace` lets another window that asks the same go first.
 local function ask_to_keep(record: installs.Record, again: { label: string, run: (cx: any) -> () }, grace: number)
 	counting = record
 	local answered = false
-	local card: number? = nil
+	card = nil
 	-- Worked out once and then counted by a clock that nobody can set.
 	local ends = tern.now() + math.min((record.back_at :: number) - os.time(), installs.TO_DECIDE) * 1000
 	local function decided(): boolean
@@ -149,15 +168,9 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 			return
 		end
 		local left = math.ceil((ends - tern.now()) / 1000)
-		if left <= -grace then
+		if left <= -grace and not installs.is_taken(installs.last() :: installs.Record) then
 			counting = nil
-			installs.undo(cx, record.number, function(cx2, stays, problem, copies)
-				if problem then
-					undone(cx2, nil, problem)
-				else
-					went_back(record.title, stays, copies, again)
-				end
-			end)
+			take_back(cx, record, again)
 			return
 		end
 		-- In the corner, without the keys: they stay with the terminal, so that nobody keeps a theme that hides everything
@@ -173,7 +186,7 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 		}, {
 			close = function(cx2)
 				-- The card can be a moment behind what another window decided.
-				if decided() then
+				if decided() or installs.is_taken(installs.last() :: installs.Record) then
 					panel.close()
 					return
 				end
@@ -187,44 +200,44 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 	tern.timer(0, tick)
 end
 
+-- How often each window looks for an install that nobody answers any more, in ms. One look at the store costs nearly
+-- nothing, as Tern reads the file again only when it changed.
+local LOOK_EVERY = 10000
 local looked = false
 
--- When a window opens or the plugin is loaded again: an install that nobody kept, or that Tern's end cut short, goes back. In another window it may
--- still be going on, so its time has to be over.
+local function show_again(record: installs.Record)
+	return {
+		label = "Show it again",
+		run = function(cx: any)
+			install.start(cx, record.id)
+		end,
+	}
+end
+
+-- Takes back what no window counts down any more: the one that asked was closed, or Tern ended during an install. The
+-- window that asks has a few seconds to do it first.
+local function look_around(cx: any)
+	tern.timer(LOOK_EVERY, look_around)
+	local last = installs.last()
+	if not last or not last.back_at or counting or tried == last.number then
+		return
+	elseif os.time() >= last.back_at + 5 and not installs.is_taken(last) then
+		take_back(cx, last, show_again(last))
+	end
+end
+
+-- When a window opens or the plugin is loaded again: asks about an install that nobody answered yet, and looks around from
+-- then on.
 function install.look_after(_: any)
 	if looked then
 		return
 	end
 	looked = true
+	tern.timer(LOOK_EVERY, look_around)
 	local last = installs.last()
-	if not last or not last.back_at then
-		return
+	if last and last.back_at and last.is_whole and not panel.is_open() then
+		ask_to_keep(last, show_again(last), 3)
 	end
-	local again = {
-		label = "Show it again",
-		run = function(cx2)
-			install.start(cx2, last.id)
-		end,
-	}
-	if last.is_whole and not panel.is_open() then
-		ask_to_keep(last, again, 3)
-		return
-	end
-	local left = math.min(last.back_at - os.time(), 2 * installs.TO_DECIDE) + 3
-	tern.timer(math.max(0, left) * 1000, function(cx2)
-		local now = installs.last()
-		if now and now.number == last.number and now.back_at then
-			installs.undo(cx2, last.number, function(cx3, stays, problem, copies)
-				if problem then
-					panel.say("Not undone", problem)
-				elseif panel.is_open() then
-					cx3:toast("info", "Your old look is back", `“{last.title}” wasn't kept.`)
-				else
-					went_back(last.title, stays, copies, again)
-				end
-			end)
-		end
-	end)
 end
 
 local function installed(plan: installs.Plan, record: installs.Record?, problem: string?)

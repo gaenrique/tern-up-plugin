@@ -200,6 +200,41 @@ def undo_keeps_changes():
         assert not t.store().get("installs")
 
 
+def quit_after_undo():
+    """Tern saves settings in the background, and on macOS the Dock's Quit doesn't wait for that. Whenever Tern ends, the
+    look from before is there, or undo still works."""
+    site = fake_site.Site()
+    site.setup(A, theme=("night-ferry", "css", NIGHT), background=fake_site.BACKGROUND,
+               settings={"font_size": 17, "keybinds": {"ctrl+shift+f9": "new_tab"}, "prompt_parts": {"shape": "pill"}})
+    with Tern(site, {"font_size": 14, "theme_dark": "nord"}) as t:
+        t.start()
+        before = t.look()
+        for sees_it in (True, False) * 3:
+            install(t, A)
+            t.run("undo")
+            t.sees("Undo “")
+            t.press("Undo")
+            if sees_it:
+                t.sees("Undone")
+            t.restart()
+            if t.store().get("installs"):
+                assert not sees_it, "Undone was said too early"
+                undo(t)
+            same_look(t.look(), before)
+        # Tern can't save: for a while, everything that undo needs stays.
+        install(t, A)
+        protected = (t.config / "settings.json", 0o444) if WINDOWS else (t.config, 0o555)
+        os.chmod(*protected)
+        try:
+            t.run("undo")
+            t.sees("Undo “")
+            t.press("Undo")
+            time.sleep(1)
+            assert t.store().get("installs") and (t.config / "themes/night-ferry.css").exists(), "gone before the settings were saved"
+        finally:
+            os.chmod(protected[0], 0o755)
+
+
 def background():
     """A setup without a background leaves the person's alone, unless they want it off. Undo brings it back."""
     site = fake_site.Site()
@@ -240,7 +275,7 @@ def newer_site():
         text = preview(t, A)
         t.picture("newer-site")
         assert "14→17" in text and "this plugin doesn't know it yet: Cursor glow; Keybinds, ctrl+shift+f8; Shell." in text, text
-        assert command in text and "99" not in text, text
+        assert command in text and "99.0.0" not in text and "evil" not in text, text
         t.press("Copy the command")
         until(lambda: "Command copied" in json.dumps(t.do("tree .toast")), "the command to be copied")
         t.press("Apply")
@@ -252,7 +287,7 @@ def newer_site():
         undo(t)
         same_look(t.look(), before)
         text = preview(t, B)
-        assert "newer version" not in text and "evil" not in text and "Left out" not in text, text
+        assert "newer version" not in text and "99.0.0" not in text and "evil" not in text and "Left out" not in text, text
         t.press("Cancel")
         t.gone()
         text = preview(t, C, "and more")
@@ -439,6 +474,37 @@ def two_windows():
             time.sleep(4)
             assert titles() == installed and t.settings()["theme_dark"] == theme, (answer, titles(), t.settings())
             assert t.panels() == 0, (answer, t.panel())
+    # The window that asks is closed, as someone may do when it looks broken. The other one takes the look back.
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        second_window()
+        t.do("target main")
+        before = t.look()
+        preview(t, B)
+        t.press("Apply")
+        t.sees("unless you keep it")
+        t.close_main()
+        until(lambda: not titles(), "the look from before", 60)
+        same_look(t.look(), before)
+    # Several windows notice that the time is over: only one of them takes the look back.
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        before = t.look()
+        install(t, B)
+        second_window()
+        time.sleep(3)
+        [store] = t.home.rglob("plugin-data/tern-up/kv.json")
+        values = json.loads(store.read_text(encoding="utf8"))
+        values["installs"][-1]["back_at"] = int(time.time()) - 60
+        store.write_text(json.dumps(values), encoding="utf8")
+        until(lambda: not titles(), "the look from before", 30)
+        time.sleep(12)
+        same_look(t.look(), before)
+        shown = []
+        for window in ("main", "window"):
+            t.do(f"target {window}")
+            shown.append(t.panel())
+        assert sorted("Your old look is back" in text for text in shown) == [False, True] and "" in shown, shown
     # "Undo the last install" undoes what its dialog names, or nothing. All windows share the store.
     with Tern(site, {"font_size": 14}) as t:
         t.start()
@@ -897,7 +963,7 @@ def looks():
                 undo(t)
 
 
-ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
+ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, quit_after_undo, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
        share_choices, nothing_to_share, large, connect, looks]
 
 if __name__ == "__main__":

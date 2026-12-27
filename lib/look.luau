@@ -1,4 +1,7 @@
 -- Tern's settings: what a setup would change, and changing them in one step.
+local files = require("./files")
+local places = require("./places")
+
 local look = {}
 
 -- Settings that hold a person's own list by name. Only the names a setup has are changed, one by one.
@@ -105,6 +108,49 @@ function look.set(cx: any, changes: { Change }): string?
 	end
 	local ok, problem = pcall(cx.settings.set_many, cx.settings, values)
 	return if ok then nil else (tostring(problem):match("^[^\n]*"))
+end
+
+-- Whether settings.json says what Tern has for every one of `changes`. Tern leaves out what is as it came.
+local function is_saved(cx: any, changes: { Change }): boolean
+	local ok, saved = pcall(tern.json.decode, files.read(places.config .. "/settings.json") or "{}")
+	if not ok then
+		return false
+	end
+	for _, change in changes do
+		local value = saved
+		for name in change.key:gmatch("[^.]+") do
+			value = if type(value) == "table" then value[name] else nil
+		end
+		if change.part then
+			value = if type(value) == "table" then value[change.part] else nil
+		end
+		local now = look.now(cx, change.key, change.part)
+		if given(value) == nil and now ~= nil then
+			local known, about = pcall(cx.settings.describe, cx.settings, change.key)
+			value = if known then given(about.default) else nil
+			if change.part then
+				value = if type(value) == "table" then value[change.part] else nil
+			end
+		end
+		if not look.same(value, now) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Calls `done` once Tern has written `changes` to settings.json, or after some seconds. Tern writes in the background, and
+-- on macOS some ways to quit don't wait for that. So nothing that is needed to undo may go before.
+function look.await_saved(changes: { Change }, done: (cx: any) -> ())
+	local started = tern.now()
+	local function check(cx)
+		if is_saved(cx, changes) or tern.now() - started > 3000 then
+			done(cx)
+		else
+			tern.timer(50, check)
+		end
+	end
+	tern.timer(0, check)
 end
 
 -- Whether Tern has a theme `id` for "dark" or "light".

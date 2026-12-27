@@ -63,7 +63,8 @@ file you changed since.
 
 Only `https://tern-up.dev`, and only when you ask:
 
-- Install gets that one setup and its background. A link can do this too, but it can't apply anything.
+- Install gets that one setup, and its background when you choose Apply. A link can get the setup too, but it can't
+  apply anything.
 - Continue in Share sends what the panel shows, together with your system and Tern version. tern-up keeps that as a
   private draft for a short time.
 
