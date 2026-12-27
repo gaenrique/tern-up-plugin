@@ -61,7 +61,8 @@ local function background_path(setup: any): string
 	return `{places.home}/.tern-up/plugin/{setup.id}-{setup.background.sha256:sub(1, 8)}.webp`
 end
 
--- What installing `setup` changes on this computer now. `background` is the picture's bytes, or nil before it is there.
+-- What installing `setup` changes on this computer now. `setup.plugins_on` has the ids of the plugins that are on, which
+-- matters for its widgets. `background` is the picture's bytes, or nil before it is there.
 function installs.plan(cx: any, setup: any, background: string?): Plan
 	local plan: Plan = { setup = setup, writes = {}, settings = {}, impossible = {}, dead_widgets = {}, replaced = {} }
 	local wanted = {}
@@ -76,10 +77,7 @@ function installs.plan(cx: any, setup: any, background: string?): Plan
 	end
 
 	if wanted.widgets then
-		local on = {}
-		for _, plugin in plugins.on(cx) do
-			on[plugin.id] = true
-		end
+		local on = setup.plugins_on or {}
 		wanted.widgets, plan.dead_widgets = plugins.sort_widgets(wanted.widgets, function(id)
 			return on[id] == true or id == tern.plugin.id
 		end)

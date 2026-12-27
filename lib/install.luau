@@ -2,6 +2,7 @@
 local installs = require("./installs")
 local look = require("./look")
 local panel = require("./panel")
+local plugins = require("./plugins")
 local programs = require("./programs")
 local site = require("./site")
 local words = require("./words")
@@ -274,6 +275,21 @@ local function installed(plan: installs.Plan, record: installs.Record?, problem:
 	})
 end
 
+-- Notes in `setup` which plugins are on: that decides which of its widgets work here.
+local function look_at_plugins(cx: any, setup: any, done: (cx: any) -> ())
+	if not setup.settings.widgets then
+		done(cx)
+		return
+	end
+	plugins.on(cx, function(cx2, on)
+		setup.plugins_on = {}
+		for _, plugin in on or {} do
+			setup.plugins_on[plugin.id] = true
+		end
+		done(cx2)
+	end)
+end
+
 function apply(cx: any, setup: any)
 	install.applied += 1
 	panel.wait("Installing…", 70000, "Choose “Undo the last install” in the command palette to go back.")
@@ -283,9 +299,11 @@ function apply(cx: any, setup: any)
 			return
 		end
 		-- Planned again: the person may have changed something while the panel was open.
-		local plan = installs.plan(cx2, setup, background)
-		installs.apply(cx2, plan, function(_, record, failed)
-			installed(plan, record, failed)
+		look_at_plugins(cx2, setup, function(cx3)
+			local plan = installs.plan(cx3, setup, background)
+			installs.apply(cx3, plan, function(_, record, failed)
+				installed(plan, record, failed)
+			end)
 		end)
 	end
 	if setup.background then
@@ -427,7 +445,11 @@ function install.start(cx: any, id: string)
 		if not waiting then
 			return
 		elseif setup then
-			preview(cx2, setup)
+			look_at_plugins(cx2, setup, function(cx3)
+				if waiting then
+					preview(cx3, setup)
+				end
+			end)
 		else
 			panel.say("Nothing was changed", failed :: string)
 		end

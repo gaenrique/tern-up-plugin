@@ -14,7 +14,8 @@ In Tern's command palette:
 - **Share my setup** takes a picture of your window and shows everything that would be sent. Choose Continue, and your
   browser opens tern-up's form, filled in. You post there, not here. A plugin that your look uses, for its widgets or
   its theme, is listed unless you switch it off. One that can change how Tern looks is asked about. Your other plugins
-  stay off, and only what is on is sent.
+  stay off. No name of one that is off is sent, with one exception: the theme you share keeps its own name, also when a
+  plugin brought it.
 - **Install a setup…** takes a link from tern-up. You see what would change, from what to what. Nothing changes before
   you choose Apply. With a theme you then have 30 seconds to choose Keep it; otherwise Tern goes back by itself.
   Widgets of plugins that you don't have are left out, and it says which plugin they need.

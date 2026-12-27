@@ -762,10 +762,10 @@ def share_plugins():
     """What the look needs is listed, what can change it is asked about, and of everything else no name leaves."""
     site = fake_site.Site()
     pulse = {"id": "pulse", "name": "PULSE skin", "source": "someone/pulse", "files": {"themes/dark-pulse-neon.json": JSON_THEME}}
-    settings = {"font_size": 14, "theme_dark": "pulse-neon", "plugins_disabled": ["asleep"],
+    settings = {"font_size": 14, "theme_dark": "pulse-neon", "theme_light": "kit-day", "plugins_disabled": ["asleep"],
                 "widgets": [{"id": "cwd"}, {"id": "pulse/amber"}, {"id": "pulse/off"}, {"id": "asleep/x"}, {"id": "gone/y"}]}
     def boxes():
-        return {b["text"].split(",")[0].lstrip("☑☐ "): b["text"].startswith("☑") for b in t.do("tree .tu-check")["nodes"]}
+        return {b["text"].split(",")[0].lstrip("☑☐ ").strip("“”"): b["text"].startswith("☑") for b in t.do("tree .tu-check")["nodes"]}
     def send():
         t.press("Continue")
         t.sees("Go on in your browser")
@@ -788,8 +788,8 @@ def share_plugins():
         t.run("share")
         text = t.sees("Theme")
         assert boxes() == {"PULSE skin": True, "Glow": False, "Titles": False}, boxes()
-        for part in ("This theme comes from PULSE skin by someone", "Your look uses this:", "Is it part of yours?", "2 other plugins, not listed",
-                     "Left out: 1 widget of asleep, because that plugin isn't on.", "Left out: 1 widget of gone", "and 1 plugin to", "reviewed before it is public"):
+        for part in ("This theme comes from “PULSE skin” by “someone”.", "if its repository is public", "Your look uses this:", "Is it part of yours?", "2 other plugins, not listed",
+                     "Left out: 1 widget of “asleep”, because that plugin isn't on.", "Left out: 1 widget of “gone”", "and 1 plugin to", "reviewed before it is public"):
             assert part in text, (part, text)
         assert "Kit" not in text and "Secret" not in text, text
         t.press("2 other plugins, not listed")
@@ -801,16 +801,21 @@ def share_plugins():
         t.sees("These plugins can change how Tern looks. Are they part of yours?")
         t.picture("share-question")
         assert not site.drafts and boxes() == {"Glow": False, "Titles": False}
-        t.press("Glow, github.com/acme/glow")
+        t.press("“Glow”, github.com/acme/glow")
         assert send() == (["github.com/acme/glow", "github.com/someone/pulse"], ["cwd", "pulse/amber", "pulse/off"])
         # Without the plugin that the look needs, its widgets stay here too.
         t.run("share")
         t.sees("Theme")
-        t.press("PULSE skin, github.com/someone/pulse")
-        assert "Left out: 2 widgets of PULSE skin, because it isn't listed." in t.sees("Left out: 2")
-        t.press("Glow, github.com/acme/glow")
-        t.press("Glow, github.com/acme/glow")  # on and off again: that is an answer
+        t.press("“PULSE skin”, github.com/someone/pulse")
+        assert "Left out: 2 widgets of “PULSE skin”, because it isn't listed." in t.sees("Left out: 2")
+        t.press("“Glow”, github.com/acme/glow")
+        t.press("“Glow”, github.com/acme/glow")  # on and off again: that is an answer
         assert send() == ([], ["cwd"])
+        # The theme goes along, so its name does too. The one for the other side is a plugin's that isn't listed.
+        parts = site.drafts[-1]["parts"]
+        assert parts["themeName"] == b"dark-pulse-neon", parts["themeName"]
+        shared = json.loads(parts["settingsJson"])
+        assert shared["theme_dark"] == "pulse-neon" and "theme_light" not in shared, shared
     # A plugin that isn't from GitHub, linked from where it is made.
     with Tern(site, {**settings, "widgets": [{"id": "pulse/amber"}]}) as t:
         (t.config / "themes/dark-pulse-neon.json").write_text(JSON_THEME, newline="\n")
@@ -820,12 +825,28 @@ def share_plugins():
         t.start()
         t.run("share")
         text = t.sees("Theme")
-        for part in ("This theme comes from PULSE skin.", "PULSE skin didn't come from GitHub, so it can't be listed.", "Left out: 1 widget of PULSE skin, because it didn't come from GitHub."):
+        for part in ("This theme comes from “PULSE skin”.", "“PULSE skin” didn't come from GitHub, so it can't be listed.", "Left out: 1 widget of “PULSE skin”, because it didn't come from GitHub."):
             assert part in text, (part, text)
         t.press("Continue")
         t.sees("Go on in your browser")
         parts = site.drafts[-1]["parts"]
         assert "plugins" not in parts and "widgets" not in json.loads(parts["settingsJson"]), parts["settingsJson"]
+
+
+def many_plugins():
+    """A plugin that takes too long to check costs nobody the theme or the panel: it is asked about."""
+    site = fake_site.Site()
+    with Tern(site, {"font_size": 14, "theme_dark": "pulse-neon"}) as t:
+        (t.config / "themes/dark-pulse-neon.json").write_text(JSON_THEME, newline="\n")
+        for i in range(60):
+            add_plugin(t, f"small{i}", f"Small {i}", f"acme/small{i}")
+        add_plugin(t, "huge", "Huge", "acme/huge", files={f"lib/f{i}.luau": "return {}" for i in range(10000)})
+        t.start()
+        t.run("share")
+        text = t.sees("Theme", 60)
+        for part in ("your own theme file dark-pulse-neon", "“Huge”, github.com/acme/huge (couldn't be checked)", "60 other plugins, not listed"):
+            assert part in text, (part, text)
+        assert "Small" not in text and "exceeded" not in t.log(), t.log()[-1500:]
 
 
 def dead_widgets():
@@ -1115,7 +1136,7 @@ def looks():
 
 
 ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, quit_after_undo, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
-       share_plugins, dead_widgets, share_choices, nothing_to_share, large, connect, looks]
+       share_plugins, many_plugins, dead_widgets, share_choices, nothing_to_share, large, connect, looks]
 
 if __name__ == "__main__":
     wanted = sys.argv[1:] or [f.__name__ for f in ALL]

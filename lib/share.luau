@@ -16,8 +16,8 @@ local share = {}
 
 type Picture = { bytes: string, info: picture.Info, path: string }
 -- `kind` is "needed" when the look to share uses it, by its widgets or its theme, "shapes" when it can change how Tern looks,
--- else "other".
-type Used = { plugin: plugins.Plugin, kind: string, on: boolean }
+-- else "other". An `unsure` one is asked about because checking it took too long.
+type Used = { plugin: plugins.Plugin, kind: string, on: boolean, unsure: boolean }
 type State = {
 	shot: Picture?,
 	trouble: string?, -- why there is no picture, or why the last one wasn't taken over
@@ -32,6 +32,7 @@ type State = {
 	background_note: string?,
 	with_background: boolean,
 	plugins: { Used }, -- those that could be listed, and those the look needs
+	plugins_note: string?,
 	was_asked: boolean, -- about the plugins that can change how Tern looks
 	others_shown: boolean,
 	names_shown: boolean,
@@ -169,6 +170,7 @@ local function brings(plugin: plugins.Plugin, source: string): boolean
 end
 
 -- What the look needs is listed unless the person says no. Of anything else only they can know, so it is off.
+-- `restyles` has nothing about those that weren't checked to the end.
 local function sort_plugins(state: State, on: { plugins.Plugin }, restyles: { [string]: boolean })
 	local widgets = {}
 	for _, widget in state.settings.widgets or {} do
@@ -176,11 +178,53 @@ local function sort_plugins(state: State, on: { plugins.Plugin }, restyles: { [s
 	end
 	for _, plugin in on do
 		local needed = widgets[plugin.id] or plugin == state.theme_from
-		local kind = if needed then "needed" elseif restyles[plugin.id] then "shapes" else "other"
+		local kind = if needed then "needed" elseif restyles[plugin.id] ~= false then "shapes" else "other"
 		if plugin.source or kind ~= "other" then
-			table.insert(state.plugins, { plugin = plugin, kind = kind, on = needed and plugin.source ~= nil })
+			table.insert(state.plugins, { plugin = plugin, kind = kind, on = needed and plugin.source ~= nil, unsure = restyles[plugin.id] == nil })
 		end
 	end
+end
+
+-- The settings can name a theme for the other side, maybe one of a plugin that isn't listed. Such names stay here.
+local function keep_theme_names(state: State)
+	for _, key in { "theme_dark", "theme_light" } do
+		local id = state.settings[key]
+		local is_shared = id and state.theme and theme.id(state.theme.name):lower() == theme.id(id):lower()
+		if id and not is_shared and not theme.is_built_in(theme.id(id)) then
+			state.settings[key] = nil
+			table.insert(state.private, key)
+		end
+	end
+end
+
+-- How long checking one plugin may take, and all of them.
+local ONE_PLUGIN, ALL_PLUGINS = 1000, 5000 -- ms
+
+local function collect_plugins(cx: any, state: State, done: (cx: any) -> ())
+	plugins.on(cx, function(cx2, on)
+		if not on then
+			state.plugins_note = "Finding your plugins takes too long, so none is listed."
+			done(cx2)
+			return
+		end
+		local restyles = {}
+		local function finish(cx3: any)
+			sort_plugins(state, on, restyles)
+			done(cx3)
+		end
+		calm.run(function()
+			for _, plugin in if state.theme then on else {} do
+				if brings(plugin, state.theme_file :: string) then
+					state.theme_from = plugin
+					break
+				end
+			end
+			local ends = tern.now() + ALL_PLUGINS
+			for _, plugin in on do
+				restyles[plugin.id] = plugins.restyles(plugin, math.min(ONE_PLUGIN, ends - tern.now()))
+			end
+		end, finish, finish)
+	end)
 end
 
 -- Everything but the picture.
@@ -197,30 +241,22 @@ local function collect(cx: any, done: (cx: any, state: State) -> ())
 	}
 	read_settings(state)
 	read_background(cx, state)
-	local on, restyles = plugins.on(cx), {}
 	local chosen = {}
 	for _, key in { "theme", "theme_dark", "theme_light" } do
 		chosen[key] = look.now(cx, key)
 	end
+	local function go_on(cx2: any)
+		keep_theme_names(state)
+		collect_plugins(cx2, state, function(cx3)
+			done(cx3, state)
+		end)
+	end
 	calm.run(function()
 		read_theme(chosen, state)
-		for _, plugin in if state.theme then on else {} do
-			if brings(plugin, state.theme_file :: string) then
-				state.theme_from = plugin
-				break
-			end
-		end
-		for _, plugin in on do
-			restyles[plugin.id] = plugins.restyles(plugin)
-		end
-	end, function(cx2)
-		sort_plugins(state, on, restyles)
-		done(cx2, state)
-	end, function(cx2)
-		state.theme, state.theme_from = nil, nil
-		sort_plugins(state, on, restyles)
+	end, go_on, function(cx2)
+		state.theme = nil
 		state.theme_note = "Your theme takes too long to check, so it is left out."
-		done(cx2, state)
+		go_on(cx2)
 	end)
 end
 
@@ -624,11 +660,11 @@ local function plugin_boxes(state: State, kind: string, blocks: { any }, on: any
 		if used.kind ~= kind then
 			continue
 		elseif not used.plugin.source then
-			table.insert(blocks, text(`{used.plugin.name} didn't come from GitHub, so it can't be listed.`))
+			table.insert(blocks, text(`“{used.plugin.name}” didn't come from GitHub, so it can't be listed.`))
 			continue
 		end
 		local id = `plugin{i}`
-		table.insert(blocks, { kind = "check", key = id, id = id, on = used.on, label = `{used.plugin.name}, {used.plugin.source}` })
+		table.insert(blocks, { kind = "check", key = id, id = id, on = used.on, label = `“{used.plugin.name}”, {used.plugin.source}{if kind == "shapes" and used.unsure then " (couldn't be checked)" else ""}` })
 		on[id] = function(cx)
 			state.trouble = nil
 			if not used.on and #listed_sources(state) >= rules.limits.plugins then
@@ -690,13 +726,13 @@ end
 local function left_widgets(state: State, left: { [string]: number }): { string }
 	local lines = {}
 	for id, n in left do
-		local name, why = words.plain(id, 40), "that plugin isn't on"
+		local name, why = words.plain(id, 40), if state.plugins_note then "your plugins couldn't be checked" else "that plugin isn't on"
 		for _, used in state.plugins do
 			if used.plugin.id == id then
 				name, why = used.plugin.name, if used.plugin.source then "it isn't listed" else "it didn't come from GitHub"
 			end
 		end
-		table.insert(lines, `Left out: {words.count(n, "widget")} of {name}, because {if id == tern.plugin.id then "that is this plugin" else why}.`)
+		table.insert(lines, `Left out: {words.count(n, "widget")} of “{name}”, because {if id == tern.plugin.id then "that is this plugin" else why}.`)
 	end
 	table.sort(lines)
 	return lines
@@ -728,7 +764,7 @@ function review(cx: any, state: State)
 	table.insert(blocks, text(state.theme_note))
 	local from = state.theme_from
 	if from then
-		table.insert(blocks, text(`This theme comes from {from.name}{if from.author then ` by {from.author}` else ""}. If you share it, say whose work it is.`, "warn"))
+		table.insert(blocks, text(`This theme comes from “{from.name}”{if from.author then ` by “{from.author}”` else ""}. If you share it, say whose work it is.`, "warn"))
 	end
 
 	if #state.plugins > 0 then
@@ -736,6 +772,7 @@ function review(cx: any, state: State)
 		if count_plugins(state, "needed") > 0 then
 			table.insert(blocks, text("Your look uses this:"))
 			plugin_boxes(state, "needed", blocks, on, review)
+			table.insert(blocks, text("Others can only get it if its repository is public.", "small"))
 		end
 		if count_plugins(state, "shapes") > 0 then
 			table.insert(blocks, text("Can change how Tern looks. Is it part of yours?"))
@@ -755,6 +792,11 @@ function review(cx: any, state: State)
 			table.insert(blocks, { kind = "buttons", key = "others", items = { { id = "others", label = label } } })
 		end
 		table.insert(blocks, text(REVIEWED, "small"))
+	end
+
+	if state.plugins_note then
+		table.insert(blocks, { kind = "heading", text = "Plugins" })
+		table.insert(blocks, text(state.plugins_note))
 	end
 
 	table.insert(blocks, { kind = "heading", text = "Settings" })

@@ -32,21 +32,16 @@ local function source_of(folder: string): (string?, string?)
 	return nil, nil
 end
 
--- Those that are on, but this one.
-function plugins.on(cx: any): { Plugin }
+-- Those but `off` and this one.
+local function find(off: { [string]: boolean }): { Plugin }
 	local found: { Plugin } = {}
-	if look.now(cx, "plugins") == false then
-		return found
-	end
-	local off = {}
-	for _, id in look.now(cx, "plugins_disabled") or {} do
-		off[id] = true
-	end
 	for _, entry in files.list(places.config .. "/plugins") do
+		calm.rest()
 		local folder = folder_of(entry)
 		local manifest = "\n" .. (files.read(folder .. "/plugin.toml") or "")
 		local id = manifest:match('\nid%s*=%s*"([%w-]+)"')
 		if id and not off[id] and id ~= tern.plugin.id then
+			calm.rest()
 			local source, author = source_of(folder)
 			local name = words.plain(manifest:match('\nname%s*=%s*"([^"\n]*)"'), 64)
 			table.insert(found, { id = id, name = if name ~= "" then name else id, folder = folder, source = source, author = author })
@@ -55,34 +50,60 @@ function plugins.on(cx: any): { Plugin }
 	return found
 end
 
+-- Calls `done` with the plugins that are on, but this one, or with nil when finding them took too long.
+function plugins.on(cx: any, done: (cx: any, on: { Plugin }?) -> ())
+	if look.now(cx, "plugins") == false then
+		done(cx, {})
+		return
+	end
+	local off = {}
+	for _, id in look.now(cx, "plugins_disabled") or {} do
+		off[id] = true
+	end
+	calm.run(function()
+		return find(off)
+	end, done, function(cx2)
+		done(cx2, nil)
+	end)
+end
+
 -- What in a plugin's code changes more than its own panes and panels: global style sheets, and how titles, the status line
 -- and program icons read. Adding a widget doesn't count: that shows in the settings.
 local RESTYLES = { "tern%.css%f[^%w_]", "tern%.chrome%.tab_title", "tern%.chrome%.window_title", "tern%.chrome%.status", "tern%.chrome%.program_icon" }
 
-local function code_restyles(folder: string, depth: number): boolean
-	for _, name in files.list(folder) do
-		calm.rest()
-		local path = `{folder}/{name}`
-		if name:match("%.luau?$") then
-			local ok, code = pcall(tern.fs.read, path, 1048576)
-			for _, pattern in if ok then RESTYLES else {} do
-				if code:find(pattern) then
-					return true
-				end
-			end
-		elseif depth > 0 and not name:find(".", 1, true) and code_restyles(path, depth - 1) then
-			return true
-		end
-	end
-	return false
-end
-
--- Whether a plugin can change how Tern itself looks. Takes long for a large one: call it in `calm.run`.
-function plugins.restyles(plugin: Plugin): boolean
+-- Whether a plugin can change how Tern itself looks, or nil when that can't be told within `ms`. Call it in `calm.run`.
+function plugins.restyles(plugin: Plugin, ms: number): boolean?
 	-- `styles` further down belongs to one of its own panels.
 	local manifest = "\n" .. (files.read(plugin.folder .. "/plugin.toml") or "")
 	local top = manifest:match("^(.-)\n%s*%[%[?%a") or manifest
-	return top:find("\nstyles%s*=%s*%[%s*[\"']") ~= nil or code_restyles(plugin.folder, 2)
+	if top:find("\nstyles%s*=%s*%[%s*[\"']") then
+		return true
+	end
+	local ends = tern.now() + ms
+	local unsure = false
+	local function search(folder: string, depth: number): boolean
+		for _, name in files.list(folder) do
+			calm.rest()
+			if tern.now() > ends then
+				unsure = true
+				return false
+			end
+			local path = `{folder}/{name}`
+			if name:match("%.luau?$") then
+				local ok, code = pcall(tern.fs.read, path, 1048576)
+				unsure = unsure or not ok
+				for _, pattern in if ok then RESTYLES else {} do
+					if code:find(pattern) then
+						return true
+					end
+				end
+			elseif depth > 0 and not name:find(".", 1, true) and search(path, depth - 1) then
+				return true
+			end
+		end
+		return false
+	end
+	return if search(plugin.folder, 2) then true elseif unsure then nil else false
 end
 
 -- The plugin that a widget of the widget bar belongs to, or nil for Tern's own.
