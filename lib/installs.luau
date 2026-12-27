@@ -6,6 +6,7 @@
 local files = require("./files")
 local look = require("./look")
 local places = require("./places")
+local plugins = require("./plugins")
 local theme = require("./theme")
 local words = require("./words")
 
@@ -49,6 +50,7 @@ export type Plan = {
 	writes: { files.Change },
 	settings: { look.Change },
 	impossible: { string }, -- settings that are left out
+	dead_widgets: { [string]: number }, -- how many are left out of each plugin that isn't on here
 	replaced: { string }, -- names of the person's own theme files that make way
 	rival: string?, -- a theme file that Tern could show instead
 	theme: { side: string, id: string }?,
@@ -61,7 +63,7 @@ end
 
 -- What installing `setup` changes on this computer now. `background` is the picture's bytes, or nil before it is there.
 function installs.plan(cx: any, setup: any, background: string?): Plan
-	local plan: Plan = { setup = setup, writes = {}, settings = {}, impossible = {}, replaced = {} }
+	local plan: Plan = { setup = setup, writes = {}, settings = {}, impossible = {}, dead_widgets = {}, replaced = {} }
 	local wanted = {}
 	for key, value in setup.settings do
 		wanted[key] = value
@@ -71,6 +73,16 @@ function installs.plan(cx: any, setup: any, background: string?): Plan
 		if wanted[key] and not theme.is_built_in(theme.id(wanted[key])) then
 			wanted[key] = nil
 		end
+	end
+
+	if wanted.widgets then
+		local on = {}
+		for _, plugin in plugins.on(cx) do
+			on[plugin.id] = true
+		end
+		wanted.widgets, plan.dead_widgets = plugins.sort_widgets(wanted.widgets, function(id)
+			return on[id] == true or id == tern.plugin.id
+		end)
 	end
 
 	if setup.theme then
@@ -417,7 +429,14 @@ function installs.undo(
 	end
 
 	local function finish(cx2: any)
-		local refused = look.set(cx2, undo.settings)
+		-- All of them again, also those that went back before but couldn't be saved.
+		local all = table.clone(undo.settings)
+		for _, change in undo.record.settings do
+			if look.same(look.now(cx2, change.key, change.part), change.from) then
+				table.insert(all, { key = change.key, part = change.part, from = change.from, to = change.from })
+			end
+		end
+		local refused = look.set(cx2, all)
 		if refused then
 			local not_back = files.restore(back)
 			take(nil)
@@ -425,7 +444,12 @@ function installs.undo(
 			return
 		end
 		-- Until the settings are saved, the record and our files stay: if Tern ends before that, undo works again.
-		look.await_saved(undo.settings, function(cx3)
+		look.await_saved(undo.record.settings, function(cx3, is_saved)
+			if not is_saved then
+				take(nil)
+				done(cx3, nil, "Your old look is back, but Tern couldn't save that, so it may be gone when Tern starts again. Check that settings.json isn't write-protected. Then “Undo the last install” finishes it.")
+				return
+			end
 			for _, path in files.restore(last) do
 				table.insert(undo.left, `{path}, which couldn't be removed`)
 			end

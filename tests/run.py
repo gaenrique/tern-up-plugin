@@ -232,10 +232,33 @@ def quit_after_undo():
             t.sees("Undo “")
             t.press("Undo")
             time.sleep(1)
-            assert t.store().get("installs") and (t.config / "themes/night-ferry.css").exists(), "gone before the settings were saved"
+            for _ in range(2):  # and what undo needs stays after that, too
+                assert t.store().get("installs") and (t.config / "themes/night-ferry.css").exists(), "gone before the settings were saved"
+                t.sees("Tern couldn't save that")
         finally:
             os.chmod(t.config, 0o755)
             os.chmod(file, 0o644)
+        t.press("Close")
+        t.gone()
+        undo(t)
+        assert not t.store().get("installs")
+        same_look(t.look(), before)
+        # What can't be read doesn't count as saved, not even where the look goes back to how Tern came.
+        site.setup(B, settings={"font_family": "JetBrains Mono"})
+        preview(t, B)
+        t.press("Apply")
+        t.sees("Tern now wears")
+        t.settings()
+        file.rename(t.work / "settings.json")
+        file.mkdir()
+        t.press("Undo")
+        t.sees("Tern couldn't save that")
+        file.rmdir()
+        (t.work / "settings.json").rename(file)
+        t.press("Close")
+        t.gone()
+        undo(t)
+        same_look(t.look(), before)
 
 
 def background():
@@ -508,6 +531,17 @@ def two_windows():
             t.do(f"target {window}")
             shown.append(t.panel())
         assert sorted("Your old look is back" in text for text in shown) == [False, True] and "" in shown, shown
+    # The same with a time that is a day away, as after the clock was set back.
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        before = t.look()
+        install(t, B)
+        [store] = t.home.rglob("plugin-data/tern-up/kv.json")
+        values = json.loads(store.read_text(encoding="utf8"))
+        values["installs"][-1]["back_at"] = int(time.time()) + 86400
+        store.write_text(json.dumps(values), encoding="utf8")
+        until(lambda: not titles(), "the look from before", 70)
+        same_look(t.look(), before)
     # "Undo the last install" undoes what its dialog names, or nothing. All windows share the store.
     with Tern(site, {"font_size": 14}) as t:
         t.start()
@@ -711,6 +745,120 @@ def links():
         t.sees("Night Ferry")
 
 
+def add_plugin(t, id, name, source=None, code="", manifest="", files=None):
+    """Another plugin in this Tern, from GitHub when `source` says so."""
+    folder = t.config / "plugins" / id
+    folder.mkdir(parents=True)
+    (folder / "plugin.toml").write_text(f'schema = 1\nid = "{id}"\nname = "{name}"\nversion = "1"\nwindow = "w.luau"\n{manifest}')
+    (folder / "w.luau").write_text(code)
+    if source:
+        (folder / ".tern-origin.json").write_text(json.dumps({"url": f"https://github.com/{source}.git", "path": "", "commit": "0" * 40}))
+    for path, content in (files or {}).items():
+        (folder / path).parent.mkdir(exist_ok=True)
+        (folder / path).write_text(content, newline="\n")
+
+
+def share_plugins():
+    """What the look needs is listed, what can change it is asked about, and of everything else no name leaves."""
+    site = fake_site.Site()
+    pulse = {"id": "pulse", "name": "PULSE skin", "source": "someone/pulse", "files": {"themes/dark-pulse-neon.json": JSON_THEME}}
+    settings = {"font_size": 14, "theme_dark": "pulse-neon", "plugins_disabled": ["asleep"],
+                "widgets": [{"id": "cwd"}, {"id": "pulse/amber"}, {"id": "pulse/off"}, {"id": "asleep/x"}, {"id": "gone/y"}]}
+    def boxes():
+        return {b["text"].split(",")[0].lstrip("☑☐ "): b["text"].startswith("☑") for b in t.do("tree .tu-check")["nodes"]}
+    def send():
+        t.press("Continue")
+        t.sees("Go on in your browser")
+        t.press("Close")
+        t.gone()
+        parts = site.drafts[-1]["parts"]
+        everything = b"".join(v for k, v in parts.items() if k != "image")
+        assert b"kit" not in everything.lower() and b"secret-tool" not in everything.lower(), "a name of another plugin"
+        widgets = [w["id"] for w in json.loads(parts["settingsJson"])["widgets"]]
+        return parts.get("plugins", b"").decode().splitlines(), widgets
+    with Tern(site, settings) as t:
+        (t.config / "themes/dark-pulse-neon.json").write_text(JSON_THEME, newline="\n")
+        add_plugin(t, **pulse)
+        add_plugin(t, "glow", "Glow", "acme/glow", manifest='styles = [\n\t"a.css",\n]\n', files={"a.css": ".x { color: red; }"})
+        add_plugin(t, "titles", "Titles", "acme/titles", files={"lib/bar.luau": 'tern.chrome.tab_title(function() return nil end)\nreturn {}'})
+        add_plugin(t, "kit", "Kit", "acme/kit", manifest='[ui.main]\nentry = "u.luau"\nstyles = ["own.css"]\n', files={"u.luau": "return {}", "own.css": ".y {}"})
+        add_plugin(t, "secret-tool", "Secret tool", "acme/secret-tool")
+        add_plugin(t, "asleep", "Asleep", "acme/asleep", manifest='styles = ["a.css"]\n', files={"a.css": ".x {}"})
+        t.start()
+        t.run("share")
+        text = t.sees("Theme")
+        assert boxes() == {"PULSE skin": True, "Glow": False, "Titles": False}, boxes()
+        for part in ("This theme comes from PULSE skin by someone", "Your look uses this:", "Is it part of yours?", "2 other plugins, not listed",
+                     "Left out: 1 widget of asleep, because that plugin isn't on.", "Left out: 1 widget of gone", "and 1 plugin to", "reviewed before it is public"):
+            assert part in text, (part, text)
+        assert "Kit" not in text and "Secret" not in text, text
+        t.press("2 other plugins, not listed")
+        assert not boxes()["Kit"] and not boxes()["Secret tool"]
+        t.press("Hide the others")
+        t.picture("share-plugins")
+        # Asked once more before anything is sent.
+        t.press("Continue")
+        t.sees("These plugins can change how Tern looks. Are they part of yours?")
+        t.picture("share-question")
+        assert not site.drafts and boxes() == {"Glow": False, "Titles": False}
+        t.press("Glow, github.com/acme/glow")
+        assert send() == (["github.com/acme/glow", "github.com/someone/pulse"], ["cwd", "pulse/amber", "pulse/off"])
+        # Without the plugin that the look needs, its widgets stay here too.
+        t.run("share")
+        t.sees("Theme")
+        t.press("PULSE skin, github.com/someone/pulse")
+        assert "Left out: 2 widgets of PULSE skin, because it isn't listed." in t.sees("Left out: 2")
+        t.press("Glow, github.com/acme/glow")
+        t.press("Glow, github.com/acme/glow")  # on and off again: that is an answer
+        assert send() == ([], ["cwd"])
+    # A plugin that isn't from GitHub, linked from where it is made.
+    with Tern(site, {**settings, "widgets": [{"id": "pulse/amber"}]}) as t:
+        (t.config / "themes/dark-pulse-neon.json").write_text(JSON_THEME, newline="\n")
+        add_plugin(t, **{**pulse, "source": None})
+        (t.config / "plugins/pulse").rename(t.work / "pulse")
+        (t.config / "plugins/pulse.path").write_text(str(t.work / "pulse"))
+        t.start()
+        t.run("share")
+        text = t.sees("Theme")
+        for part in ("This theme comes from PULSE skin.", "PULSE skin didn't come from GitHub, so it can't be listed.", "Left out: 1 widget of PULSE skin, because it didn't come from GitHub."):
+            assert part in text, (part, text)
+        t.press("Continue")
+        t.sees("Go on in your browser")
+        parts = site.drafts[-1]["parts"]
+        assert "plugins" not in parts and "widgets" not in json.loads(parts["settingsJson"]), parts["settingsJson"]
+
+
+def dead_widgets():
+    """Widgets of plugins that aren't on here don't take the place of the person's own."""
+    site = fake_site.Site()
+    needs = [{"id": "pulse", "name": "PULSE skin", "source": "github.com/someone/pulse", "commit": "0" * 40}]
+    site.setup(A, title="Some", settings={"widgets": [{"id": "clock"}, {"id": "pulse/amber"}, {"id": "pulse/off"}]}, plugins=needs)
+    site.setup(B, title="Only", settings={"widgets": [{"id": "pulse/amber"}]}, plugins=needs)
+    own = [{"id": "cwd"}, {"id": "git"}]
+    with Tern(site, {"font_size": 14, "widgets": own}) as t:
+        t.start()
+        text = preview(t, A)
+        t.picture("dead-widgets")
+        assert "Left out: 2 widgets that need the plugin “PULSE skin”. It isn't installed here, or it is off." in text, text
+        t.press("Apply")
+        t.sees("Tern now wears")
+        assert t.settings()["widgets"] == [{"id": "clock"}]
+        t.press("Undo")
+        t.sees("Undone")
+        assert t.settings()["widgets"] == own
+        t.press("Close")
+        t.gone()
+        text = preview(t, B, "there is nothing to install")
+        assert "Left out: 1 widget that needs the plugin" in text and "doesn't let a plugin" not in text and "Apply" not in text, text
+    with Tern(site, {"font_size": 14, "widgets": own}) as t:
+        add_plugin(t, "pulse", "PULSE skin", "someone/pulse")
+        t.start()
+        assert "Left out" not in preview(t, A)
+        t.press("Apply")
+        t.sees("Tern now wears")
+        assert len(t.settings()["widgets"]) == 3
+
+
 def share():
     """Shows everything, sends only that, and only after Continue."""
     site = fake_site.Site()
@@ -742,7 +890,7 @@ def share():
         t.do("key Enter")
         text = t.sees("Theme")
         t.picture("share")
-        for part in ("Campfire", "stay on this computer", "account picture", "github.com/acme/kit/a/b", "wall.png", "clipboard"):
+        for part in ("Campfire", "stay on this computer", "account picture", "1 other plugin, not listed", "wall.png", "clipboard"):
             assert part in text, (part, text)
         assert "SECRET" not in text
         for name in ("shot", "background"):
@@ -967,7 +1115,7 @@ def looks():
 
 
 ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, quit_after_undo, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
-       share_choices, nothing_to_share, large, connect, looks]
+       share_plugins, dead_widgets, share_choices, nothing_to_share, large, connect, looks]
 
 if __name__ == "__main__":
     wanted = sys.argv[1:] or [f.__name__ for f in ALL]

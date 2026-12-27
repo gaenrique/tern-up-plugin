@@ -12,9 +12,12 @@ tern plugin install github.com/gaenrique/tern-up-plugin
 In Tern's command palette:
 
 - **Share my setup** takes a picture of your window and shows everything that would be sent. Choose Continue, and your
-  browser opens tern-up's form, filled in. You post there, not here.
+  browser opens tern-up's form, filled in. You post there, not here. A plugin that your look uses, for its widgets or
+  its theme, is listed unless you switch it off. One that can change how Tern looks is asked about. Your other plugins
+  stay off, and only what is on is sent.
 - **Install a setup…** takes a link from tern-up. You see what would change, from what to what. Nothing changes before
   you choose Apply. With a theme you then have 30 seconds to choose Keep it; otherwise Tern goes back by itself.
+  Widgets of plugins that you don't have are left out, and it says which plugin they need.
 - **Undo the last install** goes back, one install at a time, also days later. What you changed yourself since then stays.
 - **Turn on install links** (Linux) makes “Open in Tern” on tern-up open setups directly. On Windows and macOS links are
   off, because Tern doesn't handle links without a plugin yet. There, **Connect my browser to tern-up** makes that button
@@ -34,11 +37,13 @@ Luau: no dependencies, nothing to build, and no update by itself. This is all it
 
 | File | When | Why |
 |---|---|---|
-| `<config>/settings.json` | Share | To pick the settings about looks and keys. The others are only counted. |
+| `<config>/settings.json` | Share, install, undo | Share picks the settings about looks and keys; the others are only counted. The other two check that Tern saved. |
 | `<config>/themes/`, `~/.omp/agent/themes/` | Share, install, undo | The theme you use, and whether a name is taken |
 | `~/.omp/agent/config.yml` | Share | Which theme omp uses, when Tern follows it |
 | Your terminal background | Share, undo | To send it if you leave it ticked, and to check it before undoing |
-| `.tern-origin.json` of each plugin in `<config>/plugins/` | Share | Where the plugin came from, if you choose to list it |
+| `plugin.toml` of each plugin in `<config>/plugins/`, also of linked ones | Share, install | Its name, and whether it is there for a setup's widgets |
+| `.tern-origin.json` of each of them | Share, install | Where the plugin came from, if it is to be listed |
+| `themes/` and the Luau files of each of them | Share | Whether your theme comes from it, and whether it can change how Tern looks |
 | `last-version` in Tern's state folder | Share | Your Tern version |
 | The plugin's own `plugin.toml` | When a window opens | Its version, to say when a newer one is out |
 | Names of the files on your Desktop (or home folder) | Share | To find the picture Tern just took |
@@ -56,8 +61,8 @@ Luau: no dependencies, nothing to build, and no update by itself. This is all it
 | `<data>/kv.json` and `<data>/installs/` | What to go back to, and copies of files that were replaced |
 
 If something fails halfway, it puts everything back. If even that fails, for example because a file became
-write-protected, it says which file and where your copy is, and Undo tries again. Undo never overwrites or deletes a
-file you changed since.
+write-protected, it says which file and where your copy is, and Undo tries again. If Tern can't save your settings on
+the way back, it says so, and Undo can be repeated. Undo never overwrites or deletes a file you changed since.
 
 ### Servers it talks to
 
@@ -125,6 +130,7 @@ in use.
 | [`lib/site.luau`](lib/site.luau) | Everything that goes to or comes from tern-up.dev |
 | [`lib/install.luau`](lib/install.luau), [`lib/installs.luau`](lib/installs.luau) | The preview; apply and undo |
 | [`lib/programs.luau`](lib/programs.luau) | The programs it runs |
+| [`lib/plugins.luau`](lib/plugins.luau) | What it reads of your other plugins |
 | [`lib/theme.luau`](lib/theme.luau), [`lib/picture.luau`](lib/picture.luau) | The checks of themes and pictures |
 | [`generated/`](generated) | The site's list of allowed settings, made from the site's own code. Not edited here. |
 | [`ui/`](ui) | How the panels look. No access to files, programs or the network. |

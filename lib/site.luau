@@ -137,6 +137,7 @@ export type Setup = {
 	settings: { [string]: any },
 	background: { url: string, size: number, sha256: string }?,
 	plugins: { string },
+	plugin_names: { [string]: string }, -- the same by their ids
 	unknown: { string }, -- settings, or values of settings, that this copy doesn't know: left out
 	is_outdated: boolean, -- a newer version of this plugin is out
 }
@@ -180,6 +181,7 @@ function site.check_setup(id: string, body: string): (Setup?, Failed?)
 		author = words.plain(part(raw.author) and raw.author.name, 40),
 		settings = {},
 		plugins = {},
+		plugin_names = {},
 		unknown = {},
 		is_outdated = site.is_newer(raw.latest_plugin, site.version),
 	}
@@ -236,6 +238,9 @@ function site.check_setup(id: string, body: string): (Setup?, Failed?)
 			return nil, STRANGE
 		end
 		table.insert(setup.plugins, name)
+		if type(plugin.id) == "string" then
+			setup.plugin_names[plugin.id] = name
+		end
 	end
 	return setup, nil
 end

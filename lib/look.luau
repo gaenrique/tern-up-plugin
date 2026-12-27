@@ -71,13 +71,15 @@ function look.changes(cx: any, wanted: { [string]: any }): ({ Change }, { string
 			end
 		elseif is_object(value) and next(value) ~= nil then
 			for name, item in value do
-				walk(if key == "" then name else `{key}.{name}`, item)
+				walk(`{key}.{name}`, item)
 			end
 		else
 			table.insert(impossible, key)
 		end
 	end
-	walk("", wanted)
+	for key, value in wanted do
+		walk(key, value)
+	end
 	table.sort(changes, function(a, b)
 		return a.key .. (a.part or "") < b.key .. (b.part or "")
 	end)
@@ -112,7 +114,9 @@ end
 
 -- Whether settings.json says what Tern has for every one of `changes`. Tern leaves out what is as it came.
 local function is_saved(cx: any, changes: { Change }): boolean
-	local ok, saved = pcall(tern.json.decode, files.read(places.config .. "/settings.json") or "{}")
+	local path = places.config .. "/settings.json"
+	-- A file that is there but can't be read says nothing.
+	local ok, saved = pcall(tern.json.decode, files.read(path) or if tern.fs.exists(path) then "" else "{}")
 	if not ok then
 		return false
 	end
@@ -139,13 +143,15 @@ local function is_saved(cx: any, changes: { Change }): boolean
 	return true
 end
 
--- Calls `done` once Tern has written `changes` to settings.json, or after some seconds. Tern writes in the background, and
+-- Calls `done(cx, true)` once Tern has written `changes` to settings.json, or `done(cx, false)` after some seconds. Tern writes in the background, and
 -- on macOS some ways to quit don't wait for that. So nothing that is needed to undo may go before.
-function look.await_saved(changes: { Change }, done: (cx: any) -> ())
+function look.await_saved(changes: { Change }, done: (cx: any, is_saved: boolean) -> ())
 	local started = tern.now()
 	local function check(cx)
-		if is_saved(cx, changes) or tern.now() - started > 3000 then
-			done(cx)
+		if is_saved(cx, changes) then
+			done(cx, true)
+		elseif tern.now() - started > 3000 then
+			done(cx, false)
 		else
 			tern.timer(50, check)
 		end

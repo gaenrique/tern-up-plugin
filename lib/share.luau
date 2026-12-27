@@ -5,6 +5,7 @@ local look = require("./look")
 local panel = require("./panel")
 local picture = require("./picture")
 local places = require("./places")
+local plugins = require("./plugins")
 local programs = require("./programs")
 local rules = require("../generated/rules")
 local site = require("./site")
@@ -14,10 +15,15 @@ local words = require("./words")
 local share = {}
 
 type Picture = { bytes: string, info: picture.Info, path: string }
+-- `kind` is "needed" when the look to share uses it, by its widgets or its theme, "shapes" when it can change how Tern looks,
+-- else "other".
+type Used = { plugin: plugins.Plugin, kind: string, on: boolean }
 type State = {
 	shot: Picture?,
 	trouble: string?, -- why there is no picture, or why the last one wasn't taken over
 	theme: { name: string, source: string }?,
+	theme_file: string?, -- the theme's text as it is in its file
+	theme_from: plugins.Plugin?, -- whose theme it is, when a plugin brought it
 	theme_note: string,
 	settings: { [string]: any },
 	private: { string },
@@ -25,8 +31,9 @@ type State = {
 	background: Picture?,
 	background_note: string?,
 	with_background: boolean,
-	plugins: { string },
-	with_plugins: boolean,
+	plugins: { Used }, -- those that could be listed, and those the look needs
+	was_asked: boolean, -- about the plugins that can change how Tern looks
+	others_shown: boolean,
 	names_shown: boolean,
 }
 
@@ -37,8 +44,8 @@ end
 ---- Collecting ----
 
 local function read_settings(state: State)
-	local source = files.read(places.config .. "/settings.json")
-	local ok, decoded = pcall(tern.json.decode, source or "{}")
+	local path = places.config .. "/settings.json"
+	local ok, decoded = pcall(tern.json.decode, files.read(path) or if tern.fs.exists(path) then "" else "{}")
 	local kept, left = nil, nil
 	if ok then
 		kept, left = rules.sort_settings(decoded)
@@ -80,7 +87,7 @@ local function theme_file(id: string, side: string): (string?, string?)
 				local name = file:match("^(.*)%.(%a+)$")
 				if name and file:lower():sub(-#ext - 1) == "." .. ext and theme.id(name):lower() == theme.id(id):lower() then
 					local source = files.read(`{folder}/{file}`)
-					source = source and source:gsub("^\u{FEFF}", ""):gsub("\r\n?", "\n")
+					source = source and theme.clean(source)
 					if source and (theme.problem(source) or theme.side(source) == side) then
 						return name, source
 					end
@@ -104,6 +111,7 @@ local function read_theme(chosen: { [string]: any }, state: State)
 		end
 		local name, source = theme_file(id, side)
 		if name and source then
+			state.theme_file = source
 			-- An omp theme can hold parts that Tern ignores. They stay here.
 			if rules.theme_format(source) == "json" then
 				local ok, decoded = pcall(tern.json.decode, source)
@@ -145,23 +153,32 @@ local function read_background(cx: any, state: State)
 	end
 end
 
--- Plugins that came from GitHub and are on, by the source `tern plugin install` wrote down.
-local function read_plugins(cx: any, state: State)
-	local off = {}
-	for _, id in look.now(cx, "plugins_disabled") or {} do
-		off[id] = true
-	end
-	local folder = places.config .. "/plugins"
-	for _, id in files.list(folder) do
-		local origin = files.read(`{folder}/{id}/.tern-origin.json`)
-		local ok, decoded = pcall(tern.json.decode, origin or "null")
-		if off[id] or id == tern.plugin.id or not ok or type(decoded) ~= "table" or type(decoded.url) ~= "string" then
-			continue
+-- Whether plugin `plugin` brought the theme with this text.
+local function brings(plugin: plugins.Plugin, source: string): boolean
+	for i, file in files.list(plugin.folder .. "/themes") do
+		calm.rest()
+		if i > 100 then
+			break
 		end
-		local repository = decoded.url:gsub("%.git$", ""):match("^https://(github%.com/[%w_.-]+/[%w_.-]+)$")
-		local path = if type(decoded.path) == "string" and decoded.path ~= "" then "/" .. decoded.path else ""
-		if repository and path:match("^[%w_./-]*$") and #state.plugins < rules.limits.plugins then
-			table.insert(state.plugins, repository .. path)
+		local ok, bytes = pcall(tern.fs.read, `{plugin.folder}/themes/{file}`, 2 * rules.limits.theme)
+		if ok and theme.clean(bytes) == source then
+			return true
+		end
+	end
+	return false
+end
+
+-- What the look needs is listed unless the person says no. Of anything else only they can know, so it is off.
+local function sort_plugins(state: State, on: { plugins.Plugin }, restyles: { [string]: boolean })
+	local widgets = {}
+	for _, widget in state.settings.widgets or {} do
+		widgets[plugins.of_widget(widget) or ""] = true
+	end
+	for _, plugin in on do
+		local needed = widgets[plugin.id] or plugin == state.theme_from
+		local kind = if needed then "needed" elseif restyles[plugin.id] then "shapes" else "other"
+		if plugin.source or kind ~= "other" then
+			table.insert(state.plugins, { plugin = plugin, kind = kind, on = needed and plugin.source ~= nil })
 		end
 	end
 end
@@ -174,22 +191,34 @@ local function collect(cx: any, done: (cx: any, state: State) -> ())
 		private = {},
 		with_background = true,
 		plugins = {},
-		with_plugins = false,
+		was_asked = false,
+		others_shown = false,
 		names_shown = false,
 	}
 	read_settings(state)
 	read_background(cx, state)
-	read_plugins(cx, state)
+	local on, restyles = plugins.on(cx), {}
 	local chosen = {}
 	for _, key in { "theme", "theme_dark", "theme_light" } do
 		chosen[key] = look.now(cx, key)
 	end
 	calm.run(function()
 		read_theme(chosen, state)
+		for _, plugin in if state.theme then on else {} do
+			if brings(plugin, state.theme_file :: string) then
+				state.theme_from = plugin
+				break
+			end
+		end
+		for _, plugin in on do
+			restyles[plugin.id] = plugins.restyles(plugin)
+		end
 	end, function(cx2)
+		sort_plugins(state, on, restyles)
 		done(cx2, state)
 	end, function(cx2)
-		state.theme = nil
+		state.theme, state.theme_from = nil, nil
+		sort_plugins(state, on, restyles)
 		state.theme_note = "Your theme takes too long to check, so it is left out."
 		done(cx2, state)
 	end)
@@ -262,6 +291,7 @@ local function between(ms: number)
 end
 
 local review: (cx: any, state: State) -> ()
+local send: (state: State) -> ()
 
 -- Takes `bytes` over as the picture, or says why not and keeps the one before.
 local function use(cx: any, state: State, bytes: string, path: string)
@@ -476,6 +506,33 @@ local function setting_lines(settings: any): { string }
 	return lines
 end
 
+-- The settings as they would be sent, without widgets of plugins that aren't listed: for others those would be dead
+-- entries. And how many were left out of each plugin.
+local function outgoing(state: State): ({ [string]: any }, { [string]: number })
+	if not state.settings.widgets then
+		return state.settings, {}
+	end
+	local listed = {}
+	for _, used in state.plugins do
+		listed[used.plugin.id] = used.on
+	end
+	local settings, left = table.clone(state.settings), nil
+	settings.widgets, left = plugins.sort_widgets(state.settings.widgets, function(id)
+		return listed[id] == true
+	end)
+	return settings, left
+end
+
+local function listed_sources(state: State): { string }
+	local sources = {}
+	for _, used in state.plugins do
+		if used.on then
+			table.insert(sources, used.plugin.source :: string)
+		end
+	end
+	return sources
+end
+
 function share.parts(state: State): { site.Part }
 	local parts: { site.Part } = { { name = "os", value = tern.runtime.os } }
 	local version = files.read(places.data:gsub("/plugin%-data/[^/]*$", "") .. "/last-version")
@@ -490,14 +547,16 @@ function share.parts(state: State): { site.Part }
 		table.insert(parts, { name = "themeName", value = state.theme.name })
 		table.insert(parts, { name = "themeCss", value = state.theme.source })
 	end
-	if next(state.settings) ~= nil then
-		table.insert(parts, { name = "settingsJson", value = tern.json.encode(state.settings) })
+	local settings = outgoing(state)
+	if next(settings) ~= nil then
+		table.insert(parts, { name = "settingsJson", value = tern.json.encode(settings) })
 	end
 	if state.background and state.with_background then
 		table.insert(parts, { name = "background", value = state.background.bytes, is_file = true })
 	end
-	if state.with_plugins and #state.plugins > 0 then
-		table.insert(parts, { name = "plugins", value = table.concat(state.plugins, "\n") })
+	local sources = listed_sources(state)
+	if #sources > 0 then
+		table.insert(parts, { name = "plugins", value = table.concat(sources, "\n") })
 	end
 	return parts
 end
@@ -539,7 +598,7 @@ local function finished(cx: any, url: string, left_out: { string }, is_outdated:
 	end)
 end
 
-local function send(state: State)
+function send(state: State)
 	local cancelled = false
 	panel.wait("Handing it to tern-up…", 200000, "tern-up didn't answer in time. Choose “Share my setup” to try again.", function()
 		cancelled = true
@@ -557,8 +616,95 @@ local function send(state: State)
 	end)
 end
 
+local REVIEWED = "A setup with plugins is reviewed before it is public."
+
+-- The plugins of a kind: a box for each that can be listed, and a line for those that can't.
+local function plugin_boxes(state: State, kind: string, blocks: { any }, on: any, redraw: (cx: any, state: State) -> ())
+	for i, used in state.plugins do
+		if used.kind ~= kind then
+			continue
+		elseif not used.plugin.source then
+			table.insert(blocks, text(`{used.plugin.name} didn't come from GitHub, so it can't be listed.`))
+			continue
+		end
+		local id = `plugin{i}`
+		table.insert(blocks, { kind = "check", key = id, id = id, on = used.on, label = `{used.plugin.name}, {used.plugin.source}` })
+		on[id] = function(cx)
+			state.trouble = nil
+			if not used.on and #listed_sources(state) >= rules.limits.plugins then
+				state.trouble = `tern-up lists at most {rules.limits.plugins} plugins.`
+			else
+				used.on = not used.on
+			end
+			-- Someone who ticks here has seen the question.
+			state.was_asked = state.was_asked or kind == "shapes"
+			redraw(cx, state)
+		end
+	end
+end
+
+local function count_plugins(state: State, kind: string): number
+	local n = 0
+	for _, used in state.plugins do
+		n += if used.kind == kind then 1 else 0
+	end
+	return n
+end
+
+-- Before sending, once: only the person knows whether a plugin that can change how Tern looks is part of theirs.
+local function ask_about_shapes(_: any, state: State)
+	local blocks: { any } = {
+		text("Tick those that belong to your look, so that others know what it needs."),
+	}
+	local on: any = {
+		close = function(cx)
+			review(cx, state)
+		end,
+		send = function()
+			state.was_asked = true
+			send(state)
+		end,
+	}
+	plugin_boxes(state, "shapes", blocks, on, ask_about_shapes)
+	if state.trouble then
+		table.insert(blocks, text(state.trouble, "bad"))
+	end
+	table.insert(blocks, text(`{REVIEWED} It installs no plugin for anyone.`))
+	panel.show({
+		title = if count_plugins(state, "shapes") == 1 then "This plugin can change how Tern looks. Is it part of yours?" else "These plugins can change how Tern looks. Are they part of yours?",
+		blocks = blocks,
+		buttons = { { id = "close", label = "Back" }, { id = "send", label = "Continue", main = true } },
+	}, on)
+end
+
+local function has_open_question(state: State): boolean
+	for _, used in state.plugins do
+		if used.kind == "shapes" and used.plugin.source and not state.was_asked then
+			return true
+		end
+	end
+	return false
+end
+
+-- Why widgets are left out, one sentence for each plugin.
+local function left_widgets(state: State, left: { [string]: number }): { string }
+	local lines = {}
+	for id, n in left do
+		local name, why = words.plain(id, 40), "that plugin isn't on"
+		for _, used in state.plugins do
+			if used.plugin.id == id then
+				name, why = used.plugin.name, if used.plugin.source then "it isn't listed" else "it didn't come from GitHub"
+			end
+		end
+		table.insert(lines, `Left out: {words.count(n, "widget")} of {name}, because {if id == tern.plugin.id then "that is this plugin" else why}.`)
+	end
+	table.sort(lines)
+	return lines
+end
+
 function review(cx: any, state: State)
 	local blocks: { any } = {}
+	local on: any = {}
 	local shown = {}
 	local shot = state.shot
 	if state.trouble then
@@ -580,17 +726,51 @@ function review(cx: any, state: State)
 
 	table.insert(blocks, { kind = "heading", text = "Theme" })
 	table.insert(blocks, text(state.theme_note))
+	local from = state.theme_from
+	if from then
+		table.insert(blocks, text(`This theme comes from {from.name}{if from.author then ` by {from.author}` else ""}. If you share it, say whose work it is.`, "warn"))
+	end
+
+	if #state.plugins > 0 then
+		table.insert(blocks, { kind = "heading", text = "Plugins" })
+		if count_plugins(state, "needed") > 0 then
+			table.insert(blocks, text("Your look uses this:"))
+			plugin_boxes(state, "needed", blocks, on, review)
+		end
+		if count_plugins(state, "shapes") > 0 then
+			table.insert(blocks, text("Can change how Tern looks. Is it part of yours?"))
+			plugin_boxes(state, "shapes", blocks, on, review)
+		end
+		local others = count_plugins(state, "other")
+		if others > 0 then
+			if state.others_shown then
+				plugin_boxes(state, "other", blocks, on, review)
+			end
+			local listed = 0
+			for _, used in state.plugins do
+				listed += if used.kind == "other" and used.on then 1 else 0
+			end
+			local label = if state.others_shown then "Hide the others"
+				else `{words.count(others, "other plugin")}, {if listed == 0 then "not" else listed} listed`
+			table.insert(blocks, { kind = "buttons", key = "others", items = { { id = "others", label = label } } })
+		end
+		table.insert(blocks, text(REVIEWED, "small"))
+	end
 
 	table.insert(blocks, { kind = "heading", text = "Settings" })
-	local shared = count(state.settings)
+	local settings, left = outgoing(state)
+	local shared = count(settings)
 	table.insert(blocks, text(
 		state.settings_note
 			or `{if shared == 0 then "None" else words.count(shared, "setting")} about looks and keys. {words.count(#state.private, "other setting")} {if #state.private == 1 then "stays" else "stay"} on this computer.`
 	))
+	for _, line in left_widgets(state, left) do
+		table.insert(blocks, text(line))
+	end
 	if shared + #state.private > 0 then
 		if state.names_shown then
 			if shared > 0 then
-				table.insert(blocks, { kind = "names", key = "shared", names = setting_lines(state.settings) })
+				table.insert(blocks, { kind = "names", key = "shared", names = setting_lines(settings) })
 			end
 			if #state.private > 0 then
 				local names = {}
@@ -623,16 +803,11 @@ function review(cx: any, state: State)
 		table.insert(blocks, text(state.background_note))
 	end
 
-	if #state.plugins > 0 then
-		table.insert(blocks, { kind = "heading", text = "Plugins" })
-		table.insert(blocks, { kind = "names", key = "plugins", names = state.plugins })
-		table.insert(blocks, { kind = "check", key = "with-plugins", id = "plugins", on = state.with_plugins, label = "List them. A setup with plugins is reviewed before it is public" })
-	end
-
+	local sources = listed_sources(state)
 	local empty = not state.theme
 		and shared == 0
 		and not (state.background and state.with_background)
-		and not (state.with_plugins and #state.plugins > 0)
+		and #sources == 0
 	if empty then
 		table.insert(blocks, 1, text("There is nothing to share yet: your Tern still looks the way it came.", "warn"))
 	end
@@ -646,7 +821,7 @@ function review(cx: any, state: State)
 	add(state.theme, "your theme")
 	add(shared > 0, words.count(shared, "setting"))
 	add(state.background and state.with_background, "your background")
-	add(state.with_plugins and #state.plugins > 0, words.count(#state.plugins, "plugin"))
+	add(#sources > 0, words.count(#sources, "plugin"))
 	local summary = table.concat(goes, ", "):gsub(", ([^,]*)$", " and %1")
 
 	local missing = if empty then "Nothing to share yet" elseif not shot then "No picture yet" else nil
@@ -654,19 +829,15 @@ function review(cx: any, state: State)
 		{ id = "close", label = "Cancel" },
 		{ id = "send", label = "Continue", main = true, off = if missing then true else nil },
 	}
-	panel.pictures(shown)
-	panel.show({
-		title = "Share my setup",
-		by = if missing then "Until you choose Continue, nothing leaves this computer."
-			else `Continue sends {summary} to {site.address:gsub("^https?://", "")}, together with your system and Tern version. Until then nothing leaves this computer.`,
-		note = missing,
-		blocks = blocks,
-		buttons = buttons,
-	}, {
+	for id, handler in {
 		close = panel.close,
 		send = function()
 			state.trouble = nil
-			send(state)
+			if has_open_question(state) then
+				ask_about_shapes(nil, state)
+			else
+				send(state)
+			end
 		end,
 		retake = function()
 			retake(state)
@@ -686,6 +857,10 @@ function review(cx: any, state: State)
 			})
 			cx2:open((shot :: Picture).path, "tab")
 		end,
+		others = function(cx2)
+			state.others_shown = not state.others_shown
+			review(cx2, state)
+		end,
 		names = function(cx2)
 			state.names_shown = not state.names_shown
 			review(cx2, state)
@@ -694,11 +869,18 @@ function review(cx: any, state: State)
 			state.with_background = not state.with_background
 			review(cx2, state)
 		end,
-		plugins = function(cx2)
-			state.with_plugins = not state.with_plugins
-			review(cx2, state)
-		end,
-	})
+	} :: any do
+		on[id] = handler
+	end
+	panel.pictures(shown)
+	panel.show({
+		title = "Share my setup",
+		by = if missing then "Until you choose Continue, nothing leaves this computer."
+			else `Continue sends {summary} to {site.address:gsub("^https?://", "")}, together with your system and Tern version. Until then nothing leaves this computer.`,
+		note = missing,
+		blocks = blocks,
+		buttons = buttons,
+	}, on)
 end
 
 -- "Share my setup". Takes the picture first, so that nothing of ours is in it.

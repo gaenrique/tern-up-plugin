@@ -204,6 +204,8 @@ end
 -- nothing, as Tern reads the file again only when it changed.
 local LOOK_EVERY = 10000
 local looked = false
+-- The install without an answer that this window came across last, and when.
+local seen: { number: number, at: number }? = nil
 
 local function show_again(record: installs.Record)
 	return {
@@ -221,7 +223,13 @@ local function look_around(cx: any)
 	local last = installs.last()
 	if not last or not last.back_at or counting or tried == last.number then
 		return
-	elseif os.time() >= last.back_at + 5 and not installs.is_taken(last) then
+	end
+	if not seen or seen.number ~= last.number then
+		seen = { number = last.number, at = tern.now() }
+	end
+	-- No time ends that far away. The clock was set back, so what counts is how long this window has known of it.
+	local is_over = if last.back_at - os.time() > 60 then tern.now() - seen.at > 35000 else os.time() >= last.back_at + 5
+	if is_over and not installs.is_taken(last) then
 		take_back(cx, last, show_again(last))
 	end
 end
@@ -320,7 +328,7 @@ function preview(cx: any, setup: any)
 	local nothing = #plan.settings == 0 and #plan.writes == 0
 	if #plan.settings == 0 and not nothing then
 		table.insert(blocks, text("Only the theme's file changes. Your settings already fit."))
-	elseif nothing and #setup.unknown > 0 then
+	elseif nothing and (#setup.unknown > 0 or next(plan.dead_widgets) ~= nil) then
 		table.insert(blocks, text("Apart from what is left out, there is nothing to install."))
 	elseif nothing then
 		table.insert(blocks, text("You already have all of this. There is nothing to install."))
@@ -343,6 +351,14 @@ function preview(cx: any, setup: any)
 	end
 	if #setup.unknown > 0 then
 		table.insert(blocks, text(`Left out, this plugin doesn't know it yet: {unknown_names(setup.unknown)}.`))
+	end
+	local dead = {}
+	for id, n in plan.dead_widgets do
+		table.insert(dead, `Left out: {words.count(n, "widget")} that {if n == 1 then "needs" else "need"} the plugin “{setup.plugin_names[id] or words.plain(id, 40)}”. It isn't installed here, or it is off.`)
+	end
+	table.sort(dead)
+	for _, line in dead do
+		table.insert(blocks, text(line))
 	end
 	if #plan.impossible > 0 then
 		local names = {}

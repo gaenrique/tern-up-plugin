@@ -20,6 +20,7 @@ Panels are drawn by a third script, `ui/panel.luau`. It gets a model and reports
 | `lib/installs.luau` | Install and undo on disk: plan, records, copies, apply, roll back |
 | `lib/look.luau` | Tern's settings: what would change, setting all in one step, waiting until Tern lists a theme |
 | `lib/files.luau` | `swap`: change several files or none. `restore`: put back what can be put back |
+| `lib/plugins.luau` | The person's other plugins: which are on, from where, which can change Tern's look, whose a widget is |
 | `lib/site.luau` | Everything to and from the site: links, pages, `check_setup`, drafts |
 | `lib/theme.luau` | Checks theme text, light or dark, `reaches_us` |
 | `lib/panel.luau` | The one panel: dialog, corner card, buttons that wait (`settles`) |
@@ -32,7 +33,7 @@ Panels are drawn by a third script, `ui/panel.luau`. It gets a model and reports
 
 ## What happens
 
-**Share**: `share.start` → `take` runs Tern's `screenshot` command and finds the new file → `collect` reads settings, theme, background, plugins → `use` checks the picture → `review` shows all of it → Continue → `send` → `share.parts` → `site.draft` → `finished` opens the browser with `programs.open`. The person posts there.
+**Share**: `share.start` → `take` runs Tern's `screenshot` command and finds the new file → `collect` reads settings, theme, background, plugins → `use` checks the picture → `review` shows all of it → Continue → once, if there are plugins that can change Tern's look, `ask_about_shapes` → `send` → `share.parts` → `site.draft` → `finished` opens the browser with `programs.open`. The person posts there.
 
 **Install**: `install.ask` (typed or pasted) or `tern.route.link` with `may_open` and `site.id_of_link` → `install.start` → `site.setup`, which runs `site.check_setup` → `preview`, from `installs.plan` → Apply → `site.background` → planned again → `installs.apply` → with a theme `ask_to_keep`, else done.
 
@@ -47,12 +48,12 @@ Panels are drawn by a third script, `ui/panel.luau`. It gets a model and reports
 3. **The site is not trusted.** `check_setup` checks id, version, names, formats, settings, addresses and SHA-256 again. A setting or value that `rules.sort_settings` doesn't know is left out and named in the preview; what is broken or dangerous refuses the whole setup. Text from the site goes through `words.plain` and is marked as the site's.
 4. **A theme must not load anything or touch our panels.** `theme.problem` also stops a `url()` put together through `var()`. `reaches_us` refuses CSS that names `tu-` or `tern-up`: so **every class in `ui/` starts with `tu-`**.
 5. **All or nothing.** The record is stored before the first change, so a crash can be undone. After that, every failure in `installs.apply` ends in `fail`, which puts files back. If that fails too, the person learns which file and where the copy is.
-   Tern saves settings in the background and can lose them when it ends (on macOS with the Dock's Quit). So `look.await_saved` comes before anything that undo needs goes away.
+   Tern saves settings in the background and can lose them when it ends (on macOS with the Dock's Quit). So `look.await_saved` comes before anything that undo needs goes away, and if they can't be saved, it stays.
 6. **Undo never overwrites what the person changed since.** Settings are compared with what the install set, files by SHA-256; the rest is listed.
-7. **A theme goes back after 30 seconds unless someone chooses Keep it** (`TO_DECIDE`), because a theme can make Tern unusable. The time is in the stored record and does not depend on the panel being visible; `look_after` asks again when a window opens or the plugin is loaded again, and every 10 seconds each window looks for one whose time is over (`look_around`), because the window that asked may be closed. `taken` in the record lets only one window undo. Several windows can ask at once: so every undo names its install by number, and `installs.undo` checks that it is still the last one. The card leaves the keys to the terminal, so that typing can't keep a theme.
+7. **A theme goes back after 30 seconds unless someone chooses Keep it** (`TO_DECIDE`), because a theme can make Tern unusable. The time is in the stored record and does not depend on the panel being visible; `look_after` asks again when a window opens or the plugin is loaded again, and every 10 seconds each window looks for one whose time is over (`look_around`), because the window that asked may be closed. A time more than a minute away means that the clock was set back: then it is over 35 s after a window first saw it. `taken` in the record lets only one window undo. Several windows can ask at once: so every undo names its install by number, and `installs.undo` checks that it is still the last one. The card leaves the keys to the terminal, so that typing can't keep a theme.
 8. **Apply and Keep it wait until nobody has clicked for a second** (`settles`), and a new panel gives the keys to no button. Quick clicks meant for something else must not hit them.
 9. **Programs get fixed arguments, never a shell.** `programs.open` takes only addresses that pass `site.is_own_page`. The draft's address is a secret: never log or store it.
-10. **A setup's plugins are listed with their warning, never installed.** The person's own plugins are sent only if they tick the box.
+10. **A setup's plugins are listed with their warning, never installed.** Of the person's own, only those switched on are sent. On from the start is only what the look needs (`kind` "needed": its widgets or theme come from it); what can change Tern's look ("shapes") is asked about; the rest is folded away. No name of one that is off leaves the computer: so `outgoing` leaves out its widgets too. Install leaves out widgets of plugins that aren't on, because Tern would show nothing in their place.
 11. **Records on people's computers stay readable.** Installs are undone days later and after updates: the `installs` list in `tern.kv` and the copies in `installs/<number>/` must work with every later version. `~/.tern-up/installs` belongs to the site's own script; keep out.
 12. **Nothing pops up or runs unasked**, apart from one welcome message ever and the way back of point 7.
 

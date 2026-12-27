@@ -12,6 +12,11 @@ function theme.id(name: string): string
 	return name:match("^[Dd][Aa][Rr][Kk]%-(.+)$") or name:match("^[Ll][Ii][Gg][Hh][Tt]%-(.+)$") or name
 end
 
+-- A theme's text as the site keeps it.
+function theme.clean(source: string): string
+	return (source:gsub("^\u{FEFF}", ""):gsub("\r\n?", "\n"))
+end
+
 function theme.is_built_in(id: string): boolean
 	local name, known = id:lower(), rules.theme.built_in
 	return name == "classic" or name == "aurora" or known[name] or known["dark-" .. name] or known["light-" .. name] or false
