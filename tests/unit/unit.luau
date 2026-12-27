@@ -1,6 +1,7 @@
 -- Runs when it loads, in a copy of the plugin that tests/run.py makes. Loading fails with the list of failures.
 local files = require("./lib/files")
 local picture = require("./lib/picture")
+local plugins = require("./lib/plugins")
 local rules = require("./generated/rules")
 local site = require("./lib/site")
 local theme = require("./lib/theme")
@@ -315,6 +316,19 @@ local back, _, stuck = files.swap({ { path = folder .. "/a", bytes = "2" }, { pa
 check("or none", { back == nil, files.read(folder .. "/a"), files.read(folder .. "/b"), stuck }, { true, "1", nil, {} } :: any)
 check("what can't be put back is named", files.restore({ impossible, { path = folder .. "/a", bytes = "3" } }), { impossible.path })
 check("and the rest is", files.read(folder .. "/a"), "3")
+
+---- Other plugins ----
+
+local function restyles(manifest: string, code: string, ms: number): boolean?
+	files.restore({ { path = folder .. "/plugin.toml", bytes = manifest }, { path = folder .. "/lib/x.luau", bytes = code } })
+	return plugins.restyles({ id = "x", name = "X", folder = folder }, ms)
+end
+check("its own style sheet", restyles('id = "x"\nstyles = ["a.css"]\n[ui.main]\nentry = "u.luau"', "", 1000), true)
+check("the sheet of its panel", restyles('id = "x"\n[ui.main]\nstyles = ["a.css"]', "", 1000), false)
+check("css from code", restyles('id = "x"', 'tern.css("a", "")', 1000), true)
+check("titles from code", restyles('id = "x"', "tern.chrome.tab_title(f)", 1000), true)
+check("only a widget", restyles('id = "x"', 'tern.chrome.widget("a", {})', 1000), false)
+check("no time to check", restyles('id = "x"', 'tern.css("a", "")', -1), nil)
 
 ---- Pictures ----
 

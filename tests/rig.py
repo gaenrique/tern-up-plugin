@@ -44,6 +44,24 @@ def private_desktop():
 SHADERS = pathlib.Path(tempfile.gettempdir()) / "tern-up-tests-shaders"
 
 
+def crash_report(pid):
+    """Where Tern crashed, from the report that macOS writes some seconds later."""
+    for _ in range(30):
+        for folder in (pathlib.Path.home(), pathlib.Path("/")):
+            for file in (folder / "Library/Logs/DiagnosticReports").glob("*.ips"):
+                try:
+                    report = json.loads(file.read_text(encoding="utf8").split("\n", 1)[1])
+                except (OSError, ValueError, IndexError):
+                    continue
+                if report.get("pid") == pid:
+                    images = report["usedImages"]
+                    frames = report["threads"][report["faultingThread"]]["frames"][:25]
+                    return json.dumps([report.get("exception"), report.get("termination"), report.get("asi")]) + "".join(
+                        f"\n  {images[f['imageIndex']].get('name')} {f.get('symbol') or hex(f['imageOffset'])}" for f in frames)
+        time.sleep(1)
+    return "no crash report"
+
+
 class Process:
     """A Windows process by its id, with the part of Popen that is needed here."""
     def __init__(self, pid):
@@ -120,6 +138,10 @@ class Tern:
     def __exit__(self, kind, *_):
         if kind:
             print(self.log()[-1500:])
+            if self.process and self.process.poll() is not None:
+                print("Tern ended by itself, with", self.process.poll())
+                if MAC:
+                    print(crash_report(self.process.pid))
             try:
                 self.picture(f"failed-{self.home.name}")
             except Exception as error:

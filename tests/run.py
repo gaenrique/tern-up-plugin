@@ -834,18 +834,21 @@ def share_plugins():
 
 
 def many_plugins():
-    """A plugin that takes too long to check costs nobody the theme or the panel: it is asked about."""
+    """Plugins that take too long to check cost nobody the theme or the panel: they are asked about."""
     site = fake_site.Site()
     with Tern(site, {"font_size": 14, "theme_dark": "pulse-neon"}) as t:
         (t.config / "themes/dark-pulse-neon.json").write_text(JSON_THEME, newline="\n")
         for i in range(60):
             add_plugin(t, f"small{i}", f"Small {i}", f"acme/small{i}")
         add_plugin(t, "huge", "Huge", "acme/huge", files={f"lib/f{i}.luau": "return {}" for i in range(10000)})
+        add_plugin(t, "long", "Long", "acme/long", files={"lib/long.luau": "-- long\n" * 200000})
         t.start()
         t.run("share")
         text = t.sees("Theme", 60)
-        for part in ("your own theme file dark-pulse-neon", "“Huge”, github.com/acme/huge (couldn't be checked)", "60 other plugins, not listed"):
+        for part in ("your own theme file dark-pulse-neon", "“Long”, github.com/acme/long (couldn't be checked)"):
             assert part in text, (part, text)
+        # How far it gets with the huge one depends on the disk.
+        assert "“Huge”, github.com/acme/huge (couldn't be checked)" in text or "61 other plugins, not listed" in text, text
         assert "Small" not in text and "exceeded" not in t.log(), t.log()[-1500:]
 
 
