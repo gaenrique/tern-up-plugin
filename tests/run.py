@@ -105,7 +105,7 @@ def install_and_undo():
         t.do(f'type "{site.address}/s/{A}"')  # a whole link needs no Enter
         text = t.sees("Install “Night Ferry”?")
         t.picture("install-preview")
-        for part in ("Nord→Night Ferry", "14→17", "none→the setup's picture", "Kit", "malicious", "JetBrains Mono", "Program icons, vim"):
+        for part in ("Nord→Night Ferry", "14→17", "none→the theme's picture", "Kit", "malicious", "JetBrains Mono", "Program icons, vim"):
             assert part in text, (part, text)
         same_look(t.look(), before)
         t.do("key Escape")
@@ -324,7 +324,7 @@ def newer_site():
         for latest, offers in (("99.0.0", True), ("0.0.1", False), (None, False)):
             site.draft_answer = (201, {"url": f"{site.address}/share#{fake_site.TOKEN}", "left_out": {}, "latest_plugin": latest})
             t.run("share")
-            t.sees("Theme")
+            t.sees("Colors")
             t.press("Continue")
             assert (command in t.sees("Go on in your browser")) == offers, latest
             t.picture(f"share-done-{latest}")
@@ -343,7 +343,7 @@ def undo_without_former_theme():
         mine.unlink()
         time.sleep(1.5)
         done = undo(t)
-        assert "mine, because its file is gone" in done, done
+        assert "mine, because their file is gone" in done, done
         assert "theme_dark" not in t.settings() and not (t.config / "themes/night-ferry.css").exists()
 
 
@@ -658,9 +658,9 @@ def errors():
     bad("settings that are a theme", "doesn't accept", settings={"terminal": {"background": "#000000"}, "colors": {"accent": "#ffffff"}})
     bad("newer", "Update the plugin", version=2)
     bad("other id", "doesn't accept", id=A)
-    bad("unreadable theme", "couldn't read the theme", setup={"theme": ("broken", "json", '{"terminal":{"background":"#111111","ansi":["#fff"]}}')})
+    bad("unreadable theme", "couldn't read the theme's colors file", setup={"theme": ("broken", "json", '{"terminal":{"background":"#111111","ansi":["#fff"]}}')})
     # A good theme of that name is there: the name alone doesn't show that Tern can read the new one.
-    bad("unreadable over a good one", "couldn't read the theme", setup={"theme": ("fine", "json", '{"terminal":{"background":"#111111","ansi":["#fff"]}}')})
+    bad("unreadable over a good one", "couldn't read the theme's colors file", setup={"theme": ("fine", "json", '{"terminal":{"background":"#111111","ansi":["#fff"]}}')})
     bad("too many settings", "doesn't accept", settings={f"unknown{i}": 1 for i in range(15000)})
     bad("background changed", "damaged", setup={"background": fake_site.webp(10, 10)})
     key = site.setups[cases[-1][1]]["background"]["url"][-37:]
@@ -698,7 +698,7 @@ def errors():
         t.sees("Paste the link")
         t.do('type "https://evil.example/s/aaaaaaaaa1"')
         t.do("key Enter")
-        t.sees("no setup's link or id")
+        t.sees("no theme's link or id")
 
 
 def links():
@@ -786,9 +786,9 @@ def share_plugins():
         add_plugin(t, "asleep", "Asleep", "acme/asleep", manifest='styles = ["a.css"]\n', files={"a.css": ".x {}"})
         t.start()
         t.run("share")
-        text = t.sees("Theme")
+        text = t.sees("Colors")
         assert boxes() == {"PULSE skin": True, "Glow": False, "Titles": False}, boxes()
-        for part in ("This theme comes from “PULSE skin” by “someone”.", "if its repository is public", "Your look uses this:", "Is it part of yours?", "2 other plugins, not listed",
+        for part in ("These colors come from “PULSE skin” by “someone”.", "if its repository is public", "Your look uses this:", "Is it part of yours?", "2 other plugins, not listed",
                      "Left out: 1 widget of “asleep”, because that plugin isn't on.", "Left out: 1 widget of “gone”", "and 1 plugin to", "reviewed before it is public"):
             assert part in text, (part, text)
         assert "Kit" not in text and "Secret" not in text, text
@@ -805,7 +805,7 @@ def share_plugins():
         assert send() == (["github.com/acme/glow", "github.com/someone/pulse"], ["cwd", "pulse/amber", "pulse/off"])
         # Without the plugin that the look needs, its widgets stay here too.
         t.run("share")
-        t.sees("Theme")
+        t.sees("Colors")
         t.press("“PULSE skin”, github.com/someone/pulse")
         assert "Left out: 2 widgets of “PULSE skin”, because it isn't listed." in t.sees("Left out: 2")
         t.press("“Glow”, github.com/acme/glow")
@@ -824,8 +824,8 @@ def share_plugins():
         (t.config / "plugins/pulse.path").write_text(str(t.work / "pulse"))
         t.start()
         t.run("share")
-        text = t.sees("Theme")
-        for part in ("This theme comes from “PULSE skin”.", "“PULSE skin” didn't come from GitHub, so it can't be listed.", "Left out: 1 widget of “PULSE skin”, because it didn't come from GitHub."):
+        text = t.sees("Colors")
+        for part in ("These colors come from “PULSE skin”.", "“PULSE skin” didn't come from GitHub, so it can't be listed.", "Left out: 1 widget of “PULSE skin”, because it didn't come from GitHub."):
             assert part in text, (part, text)
         t.press("Continue")
         t.sees("Go on in your browser")
@@ -844,8 +844,8 @@ def many_plugins():
         add_plugin(t, "long", "Long", "acme/long", files={"lib/long.luau": "-- long\n" * 200000})
         t.start()
         t.run("share")
-        text = t.sees("Theme", 60)
-        for part in ("your own theme file dark-pulse-neon", "“Long”, github.com/acme/long (couldn't be checked)"):
+        text = t.sees("Colors", 60)
+        for part in ("your own colors file dark-pulse-neon", "“Long”, github.com/acme/long (couldn't be checked)"):
             assert part in text, (part, text)
         # How far it gets with the huge one depends on the disk.
         assert "“Huge”, github.com/acme/huge (couldn't be checked)" in text or "61 other plugins, not listed" in text, text
@@ -901,18 +901,29 @@ def share():
         old = t.home / "Desktop/Tern 2020-01-01 at 10.00.00.png"
         old.write_bytes(png(500, 400))
         t.start()
+        # The site prints the first three of these titles.
+        for title, there in (("Share my theme", True), ("Install a theme", True), ("Undo the last install", True), ("Turn on install links", not (WINDOWS or MAC))):
+            t.do(f'palette "{title}"')
+            time.sleep(1)
+            found = [option["text"] for option in t.ctl("tree [role=option]").get("nodes", [])]
+            assert (title in found) == there, (title, found)
+            t.picture("palette-" + title.split()[0].lower())
+            t.do("key Escape")
+            time.sleep(1)
         # Tern's messages must not be in the picture.
         t.do('palette "tern-up"')
         time.sleep(1)
+        t.picture("palette-name")
         t.do("key Enter")
-        t.sees("Undo the last install")
+        text = t.sees("Undo the last install")
+        assert "Share my theme" in text and "Install a theme" in text and ("Turn on install links" in text) == (not (WINDOWS or MAC)), text
         t.picture("menu")
         t.press("Close")
         t.gone()
-        t.do('palette "Share my setup"')
+        t.do('palette "Share my theme"')
         time.sleep(1)
         t.do("key Enter")
-        text = t.sees("Theme")
+        text = t.sees("Colors")
         t.picture("share")
         for part in ("Campfire", "stay on this computer", "account picture", "1 other plugin, not listed", "wall.png", "clipboard"):
             assert part in text, (part, text)
@@ -926,13 +937,13 @@ def share():
         text = t.sees("These stay here:")
         assert "Agent command" in text and "SECRET" not in text and "Font size: 14" in text, text
         t.picture("share-names")
-        assert "Continue sends the picture, your theme, 5 settings and your background to" in text, text
+        assert "Continue sends the picture, your colors file, 5 settings and your background to" in text, text
         t.do("key Escape")
         t.gone()
         assert not site.drafts, "Cancel sends nothing"
         time.sleep(1)
         t.run("share")
-        t.sees("Theme")
+        t.sees("Colors")
         shot = max((t.home / "Desktop").glob("Tern *.png")).read_bytes()
         t.press("Continue")
         t.sees("Go on in your browser")
@@ -965,14 +976,14 @@ def share_choices():
         (t.work / "notes.png").write_text("SECRET")
         t.start()
         t.run("share")
-        t.sees("Theme")
+        t.sees("Colors")
         t.press("Retake")
         t.sees("Arrange your window")
         t.picture("retake")
         count = len(list(desktop.glob("Tern *.png")))
         t.press("Take the picture")
         t.follow(f"tern://tern-up/install?v=1&id={A}")
-        t.sees("Theme")
+        t.sees("Colors")
         assert len(list(desktop.glob("Tern *.png"))) == count + 1
         assert not site.requests, "a link must not get in while a picture is taken"
 
@@ -988,13 +999,13 @@ def share_choices():
         own()
         t.picture("own-picture")
         t.press("Screenshot 2026-01-02.png, in Desktop")
-        t.sees("Theme")
+        t.sees("Colors")
         for name, says in (("tiny.png", "too small"), ("notes.png", "no PNG"), ("missing.png", "can't be opened")):
             typed(t.work / name)
             assert "SECRET" not in t.sees(says)
             if name == "missing.png":
                 t.press("Back")
-                t.sees("Theme")
+                t.sees("Colors")
         typed(t.work / "wide.png")
         t.sees("too large to show here")
         t.press("Open it")
@@ -1010,7 +1021,7 @@ def share_choices():
         t.picture("drop")
         assert "Drop a picture here" in json.dumps(t.do("tree .sf-main")), "the pane must say what it is for"
         t.do(f'drop ".tn-pane.on .sf-main" file {json.dumps(str(t.work / "it" ) + chr(39) + "s a picture.png")}')
-        t.sees("Theme")
+        t.sees("Colors")
         t.press("Continue")
         text = t.sees("didn't open")
         assert "Copy link" in text
@@ -1025,7 +1036,7 @@ def share_choices():
             site.draft_answer = answer
             ran = len(t.programs())
             t.run("share")
-            t.sees("Theme")
+            t.sees("Colors")
             t.press("Continue")
             t.sees(says)
             assert len(t.programs()) == ran, "no browser for a refused draft"
@@ -1033,7 +1044,7 @@ def share_choices():
             t.gone()
         site.draft_answer = (201, {"url": f"{site.address}/share#{fake_site.TOKEN}", "left_out": {"settings": [f"x{i}" for i in range(20000)]}})
         t.run("share")
-        t.sees("Theme")
+        t.sees("Colors")
         t.press("Continue")
         t.sees("says it left these out")
 
@@ -1054,7 +1065,7 @@ def nothing_to_share():
         x, y, w, h = button["rect"]
         t.do(f"click {x + w / 2} {y + h / 2}")
         time.sleep(1)
-        assert "Share my setup" in t.panel()
+        assert "Share my theme" in t.panel()
 
 
 def large():
@@ -1078,14 +1089,14 @@ def large():
         for name in ("many", "spaces", "comments"):
             (t.config / "themes/own.css").write_text(themes[name], encoding="utf8", newline="\n")
             t.run("share")
-            t.sees("your own theme file own")
+            t.sees("your own colors file own")
             t.press("Cancel")
             t.gone()
         assert "exceeded" not in t.log(), "a check took too long"
 
 
 def connect():
-    """Tells the browser about the plugin after a yes, and about links only where they work."""
+    """Tells the browser that links work, only after a yes. `share` checks where the palette offers it."""
     site = fake_site.Site()
     with Tern(site) as t:
         t.start()
@@ -1099,14 +1110,13 @@ def connect():
         t.run("links")
         t.press("Open my browser")
         t.gone()
-        links = "" if WINDOWS or MAC else "&links=1"
-        assert [p[-1] for p in t.programs()] == [f"{site.address}/plugin?installed=1{links}"], t.programs()
+        assert [p[-1] for p in t.programs()] == [f"{site.address}/plugin?installed=1&links=1"], t.programs()
 
 
 def looks():
     """Pictures for people: narrow, small and in a light theme. Fails when something is cut off."""
     site = fake_site.Site()
-    site.setup(A, title="A rather long title for a setup, with many words in it", theme=("day-ferry", "css", DAY),
+    site.setup(A, title="A rather long title for a theme, with many words in it", theme=("day-ferry", "css", DAY),
                settings={"font_size": 15, "font_family": "Berkeley Mono, JetBrains Mono, Cascadia Code"}, plugins=[{"name": "Kit"}] * 3)
     for theme in ("Light", "Dark"):
         with Tern(site, {"theme": theme}) as t:

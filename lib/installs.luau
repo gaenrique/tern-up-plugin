@@ -167,7 +167,7 @@ end
 
 -- What to say when `paths` couldn't be put back.
 local function stuck_note(number: number, paths: { string }): string
-	return `These couldn't be put back: {table.concat(paths, ", ")}. What was there before is in {folder_of(number)}. “Undo the last install” tries again.`
+	return `These couldn't be put back: {table.concat(paths, ", ")}. What was there before is in {folder_of(number)}. “{words.UNDO}” tries again.`
 end
 
 -- Changes the stored record `number`, read again just before: another window may have written the list meanwhile.
@@ -271,7 +271,7 @@ function installs.apply(cx: any, plan: Plan, done: (cx: any, record: Record?, pr
 			if installed then
 				done(cx3, installed, nil)
 			else
-				done(cx3, nil, "Another window undid this install while it was going on. Look at your theme and settings, and install it again if you want it.")
+				done(cx3, nil, "Another window undid this install while it was going on. Look at your colors and settings, and install it again if you want it.")
 			end
 		end)
 	end
@@ -280,7 +280,7 @@ function installs.apply(cx: any, plan: Plan, done: (cx: any, record: Record?, pr
 			if there then
 				go_on(cx3)
 			else
-				fail(cx3, "Tern couldn't read the theme.")
+				fail(cx3, "Tern couldn't read the theme's colors file.")
 			end
 		end)
 	end
@@ -445,7 +445,7 @@ function installs.undo(
 		look.await_saved(undo.record.settings, function(cx3, is_saved)
 			if not is_saved then
 				take(nil)
-				done(cx3, nil, "Your old look is back, but Tern couldn't save that, so it may be gone when Tern starts again. Check that settings.json isn't write-protected. Then “Undo the last install” finishes it.")
+				done(cx3, nil, `Your old look is back, but Tern couldn't save that, so it may be gone when Tern starts again. Check that settings.json isn't write-protected. Then “{words.UNDO}” finishes it.`)
 				return
 			end
 			for _, path in files.restore(last) do
@@ -470,7 +470,7 @@ function installs.undo(
 			for _, change in undo.settings do
 				if change.key == "theme_" .. side then
 					change.to = nil
-					table.insert(undo.left, `your earlier theme {id}, because its file is gone`)
+					table.insert(undo.left, `your earlier colors {id}, because their file is gone`)
 				end
 			end
 		end

@@ -53,7 +53,7 @@ local function undone(cx: any, left: { string }?, problem: string?, copies: stri
 end
 
 local function undo(cx: any, number: number)
-	panel.wait("Undoing…", 40000, "Choose “Undo the last install” in the command palette to try again.")
+	panel.wait("Undoing…", 40000, `Choose “{words.UNDO}” in the command palette to try again.`)
 	installs.undo(cx, number, undone)
 end
 
@@ -61,7 +61,7 @@ end
 function install.undo_last(cx: any)
 	local plan = installs.plan_undo(cx)
 	if not plan then
-		panel.say("Nothing to undo", "This plugin hasn't installed a setup, or every install is undone already. Installs with the site's command are undone with the undo command on the setup's page.")
+		panel.say("Nothing to undo", "This plugin hasn't installed a theme, or every install is undone already. Installs with the site's command are undone with the undo command on the theme's page.")
 		return
 	end
 	local blocks = {}
@@ -70,7 +70,7 @@ function install.undo_last(cx: any)
 	end
 	for _, change in plan.files do
 		local name = words.plain(change.path:match("[^/]*$"), 80)
-		table.insert(blocks, text(if change.bytes then `Your own {name} comes back.` else `{name} from the setup is removed.`))
+		table.insert(blocks, text(if change.bytes then `Your own {name} comes back.` else `{name} from the theme is removed.`))
 	end
 	if #blocks == 0 then
 		table.insert(blocks, text("Nothing of it is left to take back."))
@@ -181,7 +181,7 @@ local function ask_to_keep(record: installs.Record, again: { label: string, run:
 			blocks = {
 				text(`Tern now wears “{record.title}”.`),
 				text(`Going back in {math.max(0, left)} s unless you keep it.`, "warn"),
-				text("By keyboard: “Keep this look” in the command palette. Undo works later too.", "small"),
+				text(`By keyboard: “{words.KEEP}” in the command palette. Undo works later too.`, "small"),
 			},
 			buttons = { { id = "close", label = "Go back" }, { id = "keep", label = "Keep it", main = true, settles = true } },
 		}, {
@@ -262,7 +262,7 @@ local function installed(plan: installs.Plan, record: installs.Record?, problem:
 		}, 0)
 		return
 	end
-	local blocks = { text(`Tern now wears “{plan.setup.title}”.`), text("To undo it later, choose “Undo the last install” in the command palette.") }
+	local blocks = { text(`Tern now wears “{plan.setup.title}”.`), text(`To undo it later, choose “{words.UNDO}” in the command palette.`) }
 	panel.show({
 		title = "Installed",
 		blocks = blocks,
@@ -292,7 +292,7 @@ end
 
 function apply(cx: any, setup: any)
 	install.applied += 1
-	panel.wait("Installing…", 70000, "Choose “Undo the last install” in the command palette to go back.")
+	panel.wait("Installing…", 70000, `Choose “{words.UNDO}” in the command palette to go back.`)
 	local function go(cx2: any, background: string?, problem: string?)
 		if problem then
 			panel.say("Not installed", problem)
@@ -339,27 +339,27 @@ function preview(cx: any, setup: any)
 	for _, change in plan.settings do
 		local row = words.change(change)
 		if change.key == "background.source" and setup.background then
-			row.to = "the setup's picture"
+			row.to = "the theme's picture"
 		end
 		table.insert(blocks, row)
 	end
 	local nothing = #plan.settings == 0 and #plan.writes == 0
 	if #plan.settings == 0 and not nothing then
-		table.insert(blocks, text("Only the theme's file changes. Your settings already fit."))
+		table.insert(blocks, text("Only the colors file changes. Your settings already fit."))
 	elseif nothing and (#setup.unknown > 0 or next(plan.dead_widgets) ~= nil) then
 		table.insert(blocks, text("Apart from what is left out, there is nothing to install."))
 	elseif nothing then
 		table.insert(blocks, text("You already have all of this. There is nothing to install."))
 	end
 	for _, name in plan.replaced do
-		table.insert(blocks, text(`It takes the place of your theme file {words.plain(name, 80)}. Undo brings yours back.`, "warn"))
+		table.insert(blocks, text(`It takes the place of your colors file {words.plain(name, 80)}. Undo brings yours back.`, "warn"))
 	end
 	if plan.rival then
 		table.insert(blocks, text(`You also have {words.plain(plan.rival, 80)}. Tern may show that instead.`, "warn"))
 	end
 	if not setup.background and look.now(cx, "background.source") then
 		if not setup.takes_off_background then
-			table.insert(blocks, text("Your background picture stays: this setup has none."))
+			table.insert(blocks, text("Your background picture stays: this theme has none."))
 		end
 		table.insert(blocks, { kind = "check", key = "take-off", id = "take-off", on = setup.takes_off_background == true, label = "Take it off too" })
 	end
@@ -383,7 +383,7 @@ function preview(cx: any, setup: any)
 		for _, key in plan.impossible do
 			table.insert(names, words.setting(key))
 		end
-		table.insert(blocks, text(`Left out, because Tern doesn't let a plugin set them: {table.concat(names, "; ")}. The command on the setup's page can.`))
+		table.insert(blocks, text(`Left out, because Tern doesn't let a plugin set them: {table.concat(names, "; ")}. The command on the theme's page can.`))
 	end
 	if #setup.plugins > 0 then
 		table.insert(blocks, { kind = "heading", text = "Plugins are not installed" })
@@ -394,7 +394,7 @@ function preview(cx: any, setup: any)
 		end
 		table.insert(blocks, { kind = "names", names = names })
 		table.insert(blocks, text(
-			"Plugins can be malicious: they are other people's programs, and they run with your access to this computer. tern-up doesn't guarantee that they are safe. Read their code first. The setup's page says where.",
+			"Plugins can be malicious: they are other people's programs, and they run with your access to this computer. tern-up doesn't guarantee that they are safe. Read their code first. The theme's page says where.",
 			"warn"
 		))
 	end
@@ -438,7 +438,7 @@ function install.start(cx: any, id: string)
 		return
 	end
 	local waiting = true
-	panel.wait("Getting the setup…", 45000, "Nothing was changed. Try again.", function()
+	panel.wait("Getting the theme…", 45000, "Nothing was changed. Try again.", function()
 		waiting = false
 	end)
 	site.setup(id, function(cx2, setup, failed)
@@ -456,7 +456,7 @@ function install.start(cx: any, id: string)
 	end)
 end
 
--- "Install a setup…": takes a pasted link or id.
+-- "Install a theme": takes a pasted link or id.
 function install.ask(problem: string?)
 	local typed = ""
 	local function go(cx: any, value: string)
@@ -467,18 +467,18 @@ function install.ask(problem: string?)
 		else
 			local _, why = site.id_of_link(value)
 			typed = value
-			install.ask(if site.is_link(value) then why else "That is no setup's link or id. Copy the address of a setup's page on tern-up.")
+			install.ask(if site.is_link(value) then why else "That is no theme's link or id. Choose “Copy link” on a theme's page on tern-up.")
 		end
 	end
 	local blocks: { any } = {
-		text("Paste the link of a setup from tern-up, or its id. You see what would change before anything does."),
-		{ kind = "field", key = "setup", id = "setup", focus = true, label = "Link or id of the setup", placeholder = `{site.address}/s/…` },
+		text("Paste the link of a theme from tern-up, or its id. You see what would change before anything does."),
+		{ kind = "field", key = "setup", id = "setup", focus = true, label = "Link or id of the theme", placeholder = `{site.address}/s/…` },
 	}
 	if problem then
 		table.insert(blocks, text(problem, "bad"))
 	end
 	panel.show({
-		title = "Install a setup",
+		title = "Install a theme",
 		blocks = blocks,
 		buttons = { { id = "close", label = "Cancel" }, { id = "go", label = "Continue", main = true } },
 	}, {

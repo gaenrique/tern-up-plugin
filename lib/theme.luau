@@ -5,7 +5,7 @@ local calm = require("./calm")
 
 local theme = {}
 
-local NO_RESOURCES = "Themes can't load images, fonts or other files."
+local NO_RESOURCES = "Colors files can't load images, fonts or other files."
 
 -- The id Tern lists theme file `name` under: `dark-campfire` and `light-campfire` are two looks of `campfire`.
 function theme.id(name: string): string
@@ -202,7 +202,7 @@ local function check_body(css: string): string?
 	elseif #blocks > 0 then
 		return at(blocks[#blocks].at, "This { is never closed.")
 	end
-	return if declares then nil else "This theme sets nothing."
+	return if declares then nil else "This colors file sets nothing."
 end
 
 -- Unlike with the usual "^%s*(.-)%s*$", a long run of blanks takes no time.
@@ -220,7 +220,7 @@ local function check_css(css: string): string?
 	local _, last, base = css:find(`^@import%s*{quote or '"'}([^\n]-){quote or '"'}%s*;`, lead)
 	base = base and trim(base)
 	if not quote or not last or not rules.theme.built_in[base:lower()] then
-		return "It builds on a theme that isn't built into Tern."
+		return "It builds on colors that aren't built into Tern."
 	end
 	-- Blanks instead, so that line numbers stay right.
 	return check_body(css:sub(1, lead - 1) .. css:sub(lead, last):gsub("[^\n]", " ") .. css:sub(last + 1))
@@ -248,9 +248,9 @@ local function check_json(source: string): string?
 		_, left = rules.sort_json_theme(decoded)
 	end
 	if type(left) ~= "table" then
-		return "This JSON isn't a theme."
+		return "This JSON isn't a colors file for Tern."
 	elseif #left > 0 then
-		return `It has parts that don't belong in a theme: {table.concat(left, ", ")}.`
+		return `It has parts that don't belong in a colors file: {table.concat(left, ", ")}.`
 	end
 	return nil
 end

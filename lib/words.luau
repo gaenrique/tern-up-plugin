@@ -53,6 +53,12 @@ function words.value(value: any): string
 	return words.plain(tostring(value), 40)
 end
 
+-- The commands' titles in Tern's palette, which texts quote.
+words.SHARE = "Share my theme"
+words.INSTALL = "Install a theme"
+words.UNDO = "Undo the last install"
+words.KEEP = "Keep this look"
+
 -- Names that Tern itself shows differently than their keys.
 local NAMES = { theme = "Light or dark", theme_dark = "Dark theme", theme_light = "Light theme", ["background.source"] = "Background" }
 

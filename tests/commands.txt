@@ -1,7 +1,7 @@
 # The commands are there, and the panels fit a narrow window and work by keyboard.
 size 420 640
 ready
-palette "Install a setup"
+palette "Install a theme"
 key Enter
 type "nonsense"
 key Enter

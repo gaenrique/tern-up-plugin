@@ -104,7 +104,7 @@ local function read_theme(chosen: { [string]: any }, state: State)
 	local appearance = chosen.theme
 	-- With "System" the window can be either. The first one with a file of its own counts.
 	local sides = if appearance == "Light" then { "light" } elseif appearance == "Dark" then { "dark" } else { "dark", "light" }
-	state.theme_note = "Tern's standard theme"
+	state.theme_note = "Tern's standard colors"
 	for i, side in sides do
 		local id = chosen["theme_" .. side] or omp_theme(side)
 		if not id then
@@ -125,7 +125,7 @@ local function read_theme(chosen: { [string]: any }, state: State)
 				state.theme_note = `{words.theme(id)} can't be shared, so it is left out. {problem or "Its file needs another name."}`
 			else
 				state.theme = { name = name, source = source }
-				state.theme_note = `{words.theme(id)}, your own theme file {name}`
+				state.theme_note = `{words.theme(id)}, your own colors file {name}`
 			end
 			return
 		elseif i == 1 or theme.is_built_in(id) then
@@ -255,7 +255,7 @@ local function collect(cx: any, done: (cx: any, state: State) -> ())
 		read_theme(chosen, state)
 	end, go_on, function(cx2)
 		state.theme = nil
-		state.theme_note = "Your theme takes too long to check, so it is left out."
+		state.theme_note = "Your colors file takes too long to check, so it is left out."
 		go_on(cx2)
 	end)
 end
@@ -636,7 +636,7 @@ end
 
 function send(state: State)
 	local cancelled = false
-	panel.wait("Handing it to tern-up…", 200000, "tern-up didn't answer in time. Choose “Share my setup” to try again.", function()
+	panel.wait("Handing it to tern-up…", 200000, `tern-up didn't answer in time. Choose “{words.SHARE}” in the command palette to try again.`, function()
 		cancelled = true
 	end)
 	site.draft(share.parts(state), function(cx, url, problem, left_out, is_outdated)
@@ -652,7 +652,7 @@ function send(state: State)
 	end)
 end
 
-local REVIEWED = "A setup with plugins is reviewed before it is public."
+local REVIEWED = "A theme with plugins is reviewed before it is public."
 
 -- The plugins of a kind: a box for each that can be listed, and a line for those that can't.
 local function plugin_boxes(state: State, kind: string, blocks: { any }, on: any, redraw: (cx: any, state: State) -> ())
@@ -760,11 +760,11 @@ function review(cx: any, state: State)
 	table.insert(blocks, { kind = "buttons", items = choices })
 	table.insert(blocks, text("Taking a picture also puts it on your clipboard, and its file stays on your Desktop.", "small"))
 
-	table.insert(blocks, { kind = "heading", text = "Theme" })
+	table.insert(blocks, { kind = "heading", text = "Colors" })
 	table.insert(blocks, text(state.theme_note))
 	local from = state.theme_from
 	if from then
-		table.insert(blocks, text(`This theme comes from “{from.name}”{if from.author then ` by “{from.author}”` else ""}. If you share it, say whose work it is.`, "warn"))
+		table.insert(blocks, text(`These colors come from “{from.name}”{if from.author then ` by “{from.author}”` else ""}. If you share them, say whose work they are.`, "warn"))
 	end
 
 	if #state.plugins > 0 then
@@ -860,7 +860,7 @@ function review(cx: any, state: State)
 			table.insert(goes, what)
 		end
 	end
-	add(state.theme, "your theme")
+	add(state.theme, "your colors file")
 	add(shared > 0, words.count(shared, "setting"))
 	add(state.background and state.with_background, "your background")
 	add(#sources > 0, words.count(#sources, "plugin"))
@@ -916,7 +916,7 @@ function review(cx: any, state: State)
 	end
 	panel.pictures(shown)
 	panel.show({
-		title = "Share my setup",
+		title = "Share my theme",
 		by = if missing then "Until you choose Continue, nothing leaves this computer."
 			else `Continue sends {summary} to {site.address:gsub("^https?://", "")}, together with your system and Tern version. Until then nothing leaves this computer.`,
 		note = missing,
@@ -925,7 +925,7 @@ function review(cx: any, state: State)
 	}, on)
 end
 
--- "Share my setup". Takes the picture first, so that nothing of ours is in it.
+-- "Share my theme". Takes the picture first, so that nothing of ours is in it.
 function share.start(cx: any)
 	local problem = look.too_old(cx)
 	if problem then

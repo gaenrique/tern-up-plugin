@@ -1,6 +1,8 @@
 # tern-up for Tern
 
-A plugin for the [Tern](https://github.com/stencil-hq/tern) terminal. **Share** hands a look (picture, theme, settings, background) to [tern-up.dev](https://tern-up.dev) as a private draft; **Install** applies a setup from there; **Undo** takes it back. Unofficial, MIT. Plain Luau, no dependencies, nothing to build. [README.md](README.md) says what it does for people and what it reads, writes and sends: it is a promise, so change it together with the code.
+A plugin for the [Tern](https://github.com/stencil-hq/tern) terminal. **Share** hands a look (picture, theme, settings, background) to [tern-up.dev](https://tern-up.dev) as a private draft; **Install** applies a theme from there; **Undo** takes it back. Unofficial, MIT. Plain Luau, no dependencies, nothing to build. [README.md](README.md) says what it does for people and what it reads, writes and sends: it is a promise, so change it together with the code.
+
+**Words**: people read "theme" for the whole look and "colors file" for the CSS or JSON in it. Code, the API and this file say `setup` for the look and `theme` for that file, also in stored records: don't rename those.
 
 Two halves, which Tern runs apart from each other:
 - **Window half**, `window.luau` with `lib/`: everything people see. It runs on the thread that draws the window.
@@ -65,7 +67,7 @@ Panels are drawn by a third script, `ui/panel.luau`. It gets a model and reports
 - **CSS**: Tern has no `aspect-ratio`; pictures keep their shape through padding. What it doesn't know is dropped. Tern's repository lists what it supports in `docs/src/styles/css.md`.
 - **Pictures** in a panel: at most 4096 a side and 16.7 million pixels.
 - **Screenshots are named by the second**: two within one second replace each other, so `take` waits 2 s between them. The palette is still fading when a command runs, so it waits 600 ms too.
-- **The palette searches titles only.** The command titled "tern-up: …" is there so that the plugin's name finds something.
+- **The palette searches titles only.** The command titled "tern-up: …" is there so that the plugin's name finds something. The titles that other texts quote are in `lib/words.luau`. The site prints those of Share, Install and Undo: change them together.
 - **Themes are listed by name only**, and of two files with one name Tern reads the `.css`. Both are handled in `installs.plan` and `installs.apply`.
 - **`program_icons`**: a plugin can't add entries, only change those there are.
 - Tern reloads a plugin when any file in its folder changes. Write to `tern.plugin.data`, never beside the code.
@@ -118,7 +120,7 @@ Version 1 (`rules.api_version`); anything newer is answered with "update the plu
 | `GET /img/<32 hex>.webp` | Its background |
 | `POST /api/drafts?v=1` | Multipart: `image`, `themeName`, `themeCss` (CSS or JSON), `settingsJson`, `background`, `plugins`, `os`, `ternVersion`. 201 with `url` and `left_out`; errors have `error` and sometimes `fields` |
 | `/share#<64 hex>` | Where the person finishes the draft. Whoever opens it first gets it; gone after 30 minutes |
-| `/plugin?installed=1`, with `&links=1` on Linux | Tells the browser that the plugin is there, only when asked |
+| `/plugin?installed=1&links=1` | Tells the browser that links work, only on Linux and only when asked |
 | `tern://tern-up/install?v=1&id=<id>` | The link, in exactly this form. `<id>` is 10 of `a-z0-9` |
 
 Setups and drafts can have `latest_plugin`, a version like `1.0.0`. If it is newer than `version` in `plugin.toml` (`site.is_newer`), the preview and the end of Share show `words.UPDATE`. The command in it is a constant: never show one from the site.

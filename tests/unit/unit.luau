@@ -142,7 +142,7 @@ for url, ours in
 		[`/share#{TOKEN}&calc`] = false,
 		[`/share#{TOKEN:upper()}`] = false,
 		["/plugin?installed=1&links=1"] = true,
-		["/plugin?installed=1"] = true,
+		["/plugin?installed=1"] = false,
 		["/plugin"] = false,
 		[`.evil.example/share#{TOKEN}`] = false,
 	} :: any

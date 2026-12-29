@@ -36,8 +36,7 @@ function site.is_own_page(url: string): boolean
 		return false
 	end
 	local rest = url:sub(#site.address + 1)
-	return rest == "/plugin?installed=1"
-		or rest == "/plugin?installed=1&links=1"
+	return rest == "/plugin?installed=1&links=1"
 		or (#rest == 71 and rest:match("^/share#[0-9a-f]+$") ~= nil)
 		or site.id_of(url) ~= nil
 end
@@ -121,7 +120,7 @@ function site.reason(status: number, body: string): string
 	-- Marked as theirs: it must not read as if the plugin or Tern said it.
 	said = if said ~= "" then `tern-up.dev says: “{said}”` else ""
 	if status == 404 then
-		return "This setup isn't on tern-up. It may be waiting for review, or was removed."
+		return "This theme isn't on tern-up. It may be waiting for review, or was removed."
 	elseif said ~= "" then
 		return said
 	end
@@ -190,15 +189,15 @@ function site.check_setup(id: string, body: string): (Setup?, Failed?)
 	if found then
 		local source = found.source
 		if type(source) ~= "string" or tern.sha256(source) ~= found.sha256 then
-			return nil, "The theme arrived damaged, so nothing was changed. Try again."
+			return nil, "The theme's colors file arrived damaged, so nothing was changed. Try again."
 		elseif rules.theme_name_problem(found.name) or found.format ~= rules.theme_format(source) then
 			return nil, STRANGE
 		end
 		local problem = theme.problem(source)
 		if problem then
-			return nil, `This setup's theme isn't safe to install, so nothing was changed. {problem}`
+			return nil, `This theme's colors file isn't safe to install, so nothing was changed. {problem}`
 		elseif found.format == "css" and theme.reaches_us(source) then
-			return nil, "This setup's theme changes this plugin's own panels, so nothing was changed."
+			return nil, "This theme's colors file changes this plugin's own panels, so nothing was changed."
 		end
 		setup.theme = { name = found.name, format = found.format, source = source, side = theme.side(source) }
 	end
@@ -254,7 +253,7 @@ function site.setup(id: string, done: (cx: any, setup: Setup?, problem: Failed?)
 		calm.run(function()
 			return site.check_setup(id, body)
 		end, done, function(cx2)
-			done(cx2, nil, "This setup takes too long to check, so nothing was changed.")
+			done(cx2, nil, "This theme takes too long to check, so nothing was changed.")
 		end)
 	end)
 end
