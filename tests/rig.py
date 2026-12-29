@@ -274,10 +274,14 @@ class Tern:
     def close_main(self):
         """Closes the first window of several. The control channel goes with it: from then on only files can be looked at."""
         self.do("target main")
-        self.do("plugins run close_pane")  # its only tab
-        with socket.create_connection(("127.0.0.1", self.port), timeout=60) as s:
-            s.sendall(b"plugins run close_pane\n")
-            time.sleep(2)
+        try:
+            self.do("plugins run close_pane")  # its only tab
+        except ConnectionError:
+            pass  # Tern 1.0.6 closes the window with it, before it answers
+        else:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=60) as s:
+                s.sendall(b"plugins run close_pane\n")
+        time.sleep(2)
         assert self.process.poll() is None, "the other window must stay"
 
     def do(self, line):
