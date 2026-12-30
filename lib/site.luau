@@ -132,9 +132,11 @@ export type Setup = {
 	revision: number,
 	title: string,
 	author: string,
+	screenshot_url: string?,
 	theme: { name: string, format: string, source: string, side: string }?,
 	settings: { [string]: any },
-	background: { url: string, size: number, sha256: string }?,
+	background: { url: string, size: number, sha256: string, preview_url: string? }?,
+	sample: { [string]: string }?,
 	plugins: { string },
 	plugin_names: { [string]: string }, -- the same by their ids
 	unknown: { string }, -- settings, or values of settings, that this copy doesn't know: left out
@@ -185,6 +187,15 @@ function site.check_setup(id: string, body: string): (Setup?, Failed?)
 		is_outdated = site.is_newer(raw.latest_plugin, site.version),
 	}
 
+	-- Never fetch the full picture (or another site's URL) as a preview.
+	local url = raw.screenshot_url
+	local prefix = site.address .. "/img/"
+	if type(url) == "string" and url:sub(1, #prefix) == prefix then
+		local key = url:sub(#prefix + 1):match("^([0-9a-f]+)%-thumb%.webp$")
+		if key and #key == 32 then
+			setup.screenshot_url = url
+		end
+	end
 	local found = part(raw.theme)
 	if found then
 		local source = found.source
@@ -228,7 +239,14 @@ function site.check_setup(id: string, body: string): (Setup?, Failed?)
 		then
 			return nil, STRANGE
 		end
-		setup.background = { url = url, size = found.size, sha256 = found.sha256 }
+		local preview = url:sub(1, -6) .. "-thumb.webp"
+		setup.background = {
+			url = url, size = found.size, sha256 = found.sha256,
+			preview_url = if found.preview_url == preview then preview else nil,
+		}
+		if found.preview_url == preview and setup.theme then
+			setup.sample = theme.sample(setup.theme.source)
+		end
 	end
 
 	for i, plugin in part(raw.plugins) or {} do
@@ -256,6 +274,30 @@ function site.setup(id: string, done: (cx: any, setup: Setup?, problem: Failed?)
 			done(cx2, nil, "This theme takes too long to check, so nothing was changed.")
 		end)
 	end)
+end
+
+-- Fetch both thumbnails in parallel. A missing or slow picture never prevents installation.
+function site.previews(cx: any, setup: Setup, done: (cx: any, images: { any }) -> ())
+	local urls = { screenshot = setup.screenshot_url, wallpaper = setup.background and setup.background.preview_url }
+	local images = {}
+	if not next(urls) then
+		done(cx, images)
+		return
+	end
+	local pending = if urls.screenshot and urls.wallpaper then 2 else 1
+	for name, url in urls do
+		ask(url, 512 * 1024, { timeout_ms = math.min(TIMEOUT, 3000) }, function(cx2, status, bytes)
+			local info = if status == 200 then picture.info(bytes) else nil
+			if info and info.type == "image/webp" and info.width <= 640 and picture.can_show(info)
+				and string.unpack("<I4", bytes, 5) == #bytes - 8 then
+				table.insert(images, { name = name, bytes = bytes, info = info })
+			end
+			pending -= 1
+			if pending == 0 then
+				done(cx2, images)
+			end
+		end)
+	end
 end
 
 -- The setup's background picture, checked against what the setup said.

@@ -105,7 +105,12 @@ def install_and_undo():
         t.do(f'type "{site.address}/s/{A}"')  # a whole link needs no Enter
         text = t.sees("Install “Night Ferry”?")
         t.picture("install-preview")
-        for part in ("Nord→Night Ferry", "14→17", "none→the theme's picture", "Kit", "malicious", "JetBrains Mono", "Program icons, vim"):
+        assert "14→17" not in text and "Screenshot unavailable" not in text, text
+        for part in ("Kit", "Plugins are not installed", "malicious", "JetBrains Mono", "Program icons, vim"):
+            assert part in text, (part, text)
+        t.press("View changes")
+        text = t.sees("14→17")
+        for part in ("Nord→Night Ferry", "none→the theme's picture"):
             assert part in text, (part, text)
         same_look(t.look(), before)
         t.do("key Escape")
@@ -274,8 +279,10 @@ def background():
         install(t, A)
         assert t.settings()["background"] == before[1]["background"]
         undo(t)
-        assert "Your background picture stays" in preview(t, A)
+        text = preview(t, A)
+        assert "Your background picture stays" in text and "Use this background" not in text, text
         t.press("Take it off too")
+        t.press("View changes")
         assert "Backgroundwall.png→none" in t.sees("wall.png")
         t.press("Apply")
         t.sees("Tern now wears")
@@ -283,6 +290,129 @@ def background():
         t.gone()
         assert "source" not in t.settings()["background"] and t.settings()["background"]["opacity"] == 30
         undo(t, ("none→wall.png",))
+        same_look(t.look(), before)
+
+
+def preview_choices():
+    """Only thumbnails arrive before Apply. Background choices affect the sample, plan, install and undo together."""
+    site = fake_site.Site()
+    site.setup(A, theme=("night-ferry", "css", NIGHT), background=fake_site.BACKGROUND,
+               screenshot=fake_site.SCREENSHOT, wallpaper=fake_site.WALLPAPER,
+               settings={"font_size": 17, "background": {"opacity": 40, "interval": 180, "shuffle": True, "crossfade": True, "fade_ms": 800}},
+               plugins=[{"name": "Kit"}])
+    thumb = site.setups[A]["screenshot_url"].removeprefix(site.address)
+    sample = site.setups[A]["background"]["preview_url"].removeprefix(site.address)
+    full = site.setups[A]["background"]["url"].removeprefix(site.address)
+
+    def expect_images(previews, applied=False):
+        images = [path for path in site.requests if path.startswith("/img/")]
+        expected = [thumb, sample] * previews + ([full] if applied else [])
+        assert sorted(images) == sorted(expected), site.requests
+
+    with Tern(site, {"font_size": 14}) as t:
+        mine = t.work / "wall.png"
+        mine.write_bytes(png(800, 500))
+        own = {"source": {"file": str(mine)}, "opacity": 30, "interval": 60, "shuffle": False, "crossfade": False, "fade_ms": 300}
+        t.write_settings({**json.loads((t.config / "settings.json").read_text()), "background": own})
+        t.start()
+        before = t.look()
+        text = preview(t, A)
+        assert "Use this background" in text and "40%" in text and "14→17" not in text, text
+        assert "Kit" in text and "malicious" in text, text
+        assert t.do("tree .tu-box [role=checkbox][aria-checked=true]")["count"] == 1
+        [shot] = t.do("tree .tu-picture[data-name=screenshot]")["nodes"]
+        assert all(n > 0 for n in shot["rect"][2:]), shot
+        [wall] = t.do("tree .tu-sample")["nodes"]
+        assert all(n > 0 for n in wall["rect"][2:]), wall
+        t.press("−")
+        t.sees("35%")
+        assert t.do("tree .tu-sample")["count"] == 1
+        t.press("View changes")
+        assert "wall.png→the theme's picture" in t.sees("30→35")
+        t.press("Hide changes")
+        assert "30→35" not in t.sees("View changes")
+        sliders = t.do("tree .tu-slider")["nodes"]
+        if sliders:
+            x, y, w, h = sliders[0]["rect"]
+            t.do(f"click {x + w / 2} {y + h / 2}")
+            t.do("key Home")
+            until(lambda: t.do("tree .tu-slider")["nodes"][0]["text"] == "0%", "transparent wallpaper")
+            t.do("key End")
+            t.sees("100%")
+            t.do("key Left")
+            t.sees("99%")
+            t.press("View changes")
+            t.sees("30→99")
+        same_look(t.look(), before)
+        t.press("Cancel")
+        t.gone()
+        expect_images(1)
+        assert not t.store().get("installs")
+        same_look(t.look(), before)
+
+        preview(t, A)
+        t.press("Use this background")
+        until(lambda: t.do("tree .tu-box [role=checkbox][aria-checked=false]")["count"], "the unchecked background option")
+        assert not t.do("tree .tu-sample")["count"]
+        assert t.do("tree .tu-picture[data-name=screenshot]")["count"] == 1
+        t.press("View changes")
+        t.sees("14→17")
+        assert not any("Background" in row["text"] for row in t.do("tree .tu-change")["nodes"])
+        t.press("Apply")
+        t.sees("Tern now wears")
+        t.press("Keep it")
+        t.gone()
+        now = t.settings()
+        assert now["font_size"] == 17 and now["background"] == before[1]["background"], now
+        expect_images(2)
+        undo(t)
+        same_look(t.look(), before)
+
+        preview(t, A)
+        t.press("+")
+        t.sees("45%")
+        t.press("View changes")
+        t.sees("30→45")
+        assert t.do("tree .tu-sample")["count"] == 1
+        expect_images(3)
+        t.press("Apply")
+        t.sees("Tern now wears")
+        t.press("Keep it")
+        t.gone()
+        wall = t.settings()["background"]
+        expect_images(3, applied=True)
+        assert wall["opacity"] == 45, wall
+        assert pathlib.Path(wall["source"]["file"]).read_bytes() == fake_site.BACKGROUND
+        undo(t, ("45→30",))
+        same_look(t.look(), before)
+
+
+def thumbnails():
+    """An unavailable, unreadable or oversized screenshot doesn't block installation or stand in for a background."""
+    site = fake_site.Site()
+    good = fake_site.SCREENSHOT
+    # A real WebP padded with an unknown RIFF chunk would still display without the byte limit.
+    padding = b"JUNK" + struct.pack("<I", 512 << 10) + bytes(512 << 10)
+    large = b"RIFF" + struct.pack("<I", len(good) - 8 + len(padding)) + good[8:] + padding
+    with Tern(site, {"font_size": 14}) as t:
+        t.start()
+        before = t.look()
+        for id, data in ((A, good), (B, large), (C, b"not a picture")):
+            site.setup(id, settings={"font_size": 17}, screenshot=data)
+            path = site.setups[id]["screenshot_url"].removeprefix(site.address)
+            if id == A:
+                del site.images[path.removeprefix("/img/")]
+            text = preview(t, id)
+            assert "Screenshot unavailable." in text and "Use this background" not in text, text
+            assert path in site.requests and not t.do("tree .tu-picture")["count"], site.requests
+            if id != C:
+                t.press("Cancel")
+                t.gone()
+        t.press("Apply")
+        t.sees("Tern now wears")
+        assert t.settings()["font_size"] == 17
+        t.press("Undo")
+        t.sees("Undone")
         same_look(t.look(), before)
 
 
@@ -300,8 +430,10 @@ def newer_site():
         before = t.look()
         text = preview(t, A)
         t.picture("newer-site")
-        assert "14→17" in text and "this plugin doesn't know it yet: Cursor glow; Keybinds, ctrl+shift+f8; Shell." in text, text
+        assert "this plugin doesn't know it yet: Cursor glow; Keybinds, ctrl+shift+f8; Shell." in text, text
         assert command in text and "99.0.0" not in text and "evil" not in text, text
+        t.press("View changes")
+        t.sees("14→17")
         t.press("Copy the command")
         until(lambda: "Command copied" in json.dumps(t.do("tree .toast")), "the command to be copied")
         t.press("Apply")
@@ -1117,14 +1249,17 @@ def looks():
     """Pictures for people: narrow, small and in a light theme. Fails when something is cut off."""
     site = fake_site.Site()
     site.setup(A, title="A rather long title for a theme, with many words in it", theme=("day-ferry", "css", DAY),
-               settings={"font_size": 15, "font_family": "Berkeley Mono, JetBrains Mono, Cascadia Code"}, plugins=[{"name": "Kit"}] * 3)
+               screenshot=fake_site.SCREENSHOT, background=fake_site.BACKGROUND, wallpaper=fake_site.WALLPAPER, plugins=[{"name": "Kit"}] * 3,
+               settings={"font_size": 15, "font_family": "Berkeley Mono, JetBrains Mono, Cascadia Code", "background": {"opacity": 40}})
     for theme in ("Light", "Dark"):
         with Tern(site, {"theme": theme}) as t:
             t.start()
             for width, height in ((1100, 800), (500, 640), (900, 360)):
                 t.do(f"size {width} {height}")
                 width, height, _ = t.do("stats")["viewport"]  # Tern has a smallest size
-                preview(t, A)
+                text = preview(t, A)
+                assert "Berkeley Mono" in text and "malicious" in text, text
+                assert t.do("tree .tu-picture[data-name=screenshot]")["count"] == 1
                 x, y, w, h = t.do("tree .tu-box")["nodes"][0]["rect"]
                 assert x >= 0 and y >= 0 and x + w <= width and y + h <= height, (width, height, (x, y, w, h))
                 for button in t.do("tree .tu-foot button")["nodes"]:
@@ -1132,9 +1267,10 @@ def looks():
                     assert bx >= x and by >= y and bx + bw <= x + w and by + bh <= y + h, (width, button)
                 t.picture(f"looks-{theme}-{width:.0f}x{height:.0f}")
                 time.sleep(1.2)  # Apply is off at first
-                t.do("key Tab")
-                t.do("key Tab")
-                t.do("key Tab")
+                for button in t.do("tree .tu-box button:not([disabled]), .tu-slider")["nodes"]:
+                    t.do("key Tab")
+                    if button.get("text") == "Apply":
+                        break
                 if width == 1100:
                     t.picture(f"looks-{theme}-focus")
                 t.do("key Enter")  # Apply, by keyboard alone
@@ -1148,7 +1284,8 @@ def looks():
                 undo(t)
 
 
-ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, quit_after_undo, background, newer_site, undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
+ALL = [unit, scenarios, install_and_undo, undo_keeps_changes, quit_after_undo, background, preview_choices, thumbnails, newer_site,
+       undo_without_former_theme, crash, way_back, two_windows, odd_clock, update_while_asking, write_protected, errors, links, share,
        share_plugins, many_plugins, dead_widgets, share_choices, nothing_to_share, large, connect, looks]
 
 if __name__ == "__main__":

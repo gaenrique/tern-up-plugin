@@ -112,11 +112,13 @@ function installs.plan(cx: any, setup: any, background: string?): Plan
 		end
 	end
 
-	if setup.background then
+	if setup.skip_background then
+		wanted.background = nil
+	elseif setup.background then
 		local path = background_path(setup)
-		local own = {}
-		for key, value in wanted.background or {} do
-			own[key] = value
+		local own = table.clone(wanted.background or {})
+		if setup.opacity then
+			own.opacity = setup.opacity
 		end
 		own.source = { file = path }
 		wanted.background = own

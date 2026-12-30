@@ -306,7 +306,7 @@ function apply(cx: any, setup: any)
 			end)
 		end)
 	end
-	if setup.background then
+	if setup.background and not setup.skip_background then
 		site.background(setup, go)
 	else
 		go(cx, nil, nil)
@@ -336,12 +336,43 @@ local preview: (cx: any, setup: any) -> ()
 function preview(cx: any, setup: any)
 	local plan = installs.plan(cx, setup, nil)
 	local blocks = {}
-	for _, change in plan.settings do
-		local row = words.change(change)
-		if change.key == "background.source" and setup.background then
-			row.to = "the theme's picture"
+	if setup.has_screenshot then
+		table.insert(blocks, { kind = "picture", name = "screenshot", label = "Author's screenshot" })
+		table.insert(blocks, text("Author’s screenshot · Your choices take effect on Apply.", "small"))
+	elseif setup.screenshot_url then
+		table.insert(blocks, text("Screenshot unavailable.", "small"))
+	end
+	local on: any = {}
+	if setup.background then
+		table.insert(blocks, { kind = "check", key = "use-background", id = "use-background", on = not setup.skip_background, label = "Use this background" })
+		on["use-background"] = function(cx2)
+			setup.skip_background = not setup.skip_background
+			preview(cx2, setup)
 		end
-		table.insert(blocks, row)
+		if setup.skip_background then
+			table.insert(blocks, text("Your background and its settings stay as they are.", "small"))
+		else
+			local opacity = setup.opacity or (setup.settings.background and setup.settings.background.opacity) or look.now(cx, "background.opacity")
+			if opacity then
+				table.insert(blocks, {
+					kind = "opacity", key = "opacity", value = opacity,
+					sample = if setup.has_wallpaper then setup.sample or {} else nil,
+					light = setup.theme and setup.theme.side == "light",
+				})
+				on.opacity = function(cx2, value)
+					setup.opacity = math.clamp(tonumber(value) :: number, 0, 100)
+					preview(cx2, setup)
+				end
+				local function adjust(step: number)
+					return function(cx2)
+						setup.opacity = math.clamp(opacity + step, 0, 100)
+						preview(cx2, setup)
+					end
+				end
+				on.lighter = adjust(-5)
+				on.stronger = adjust(5)
+			end
+		end
 	end
 	local nothing = #plan.settings == 0 and #plan.writes == 0
 	if #plan.settings == 0 and not nothing then
@@ -398,24 +429,40 @@ function preview(cx: any, setup: any)
 			"warn"
 		))
 	end
-	local on: any = {
-		close = panel.close,
-		apply = function(cx2)
-			apply(cx2, setup)
-		end,
-		["take-off"] = function(cx2)
-			setup.takes_off_background = not setup.takes_off_background
+	if #plan.settings > 0 then
+		table.insert(blocks, { kind = "buttons", key = "changes", items = {
+			{ id = "details", label = if setup.expanded then "Hide changes" else "View changes", expanded = setup.expanded == true },
+		} })
+		on.details = function(cx2)
+			setup.expanded = not setup.expanded
 			preview(cx2, setup)
-		end,
-		page = function(cx2)
-			programs.open(site.page(setup.id), function(ok, cx3)
-				if not ok then
-					cx3:copy(site.page(setup.id))
-					cx3:toast("info", "Your browser didn't open", "The page's address is copied.")
+		end
+		if setup.expanded then
+			for _, change in plan.settings do
+				local row = words.change(change)
+				if change.key == "background.source" and setup.background then
+					row.to = "the theme's picture"
 				end
-			end)
-		end,
-	}
+				table.insert(blocks, row)
+			end
+		end
+	end
+	on.close = panel.close
+	on.apply = function(cx2)
+		apply(cx2, setup)
+	end
+	on["take-off"] = function(cx2)
+		setup.takes_off_background = not setup.takes_off_background
+		preview(cx2, setup)
+	end
+	on.page = function(cx2)
+		programs.open(site.page(setup.id), function(ok, cx3)
+			if not ok then
+				cx3:copy(site.page(setup.id))
+				cx3:toast("info", "Your browser didn't open", "The page's address is copied.")
+			end
+		end)
+	end
 	if setup.is_outdated then
 		panel.offer_update(blocks, on)
 	end
@@ -446,9 +493,21 @@ function install.start(cx: any, id: string)
 			return
 		elseif setup then
 			look_at_plugins(cx2, setup, function(cx3)
-				if waiting then
-					preview(cx3, setup)
+				if not waiting then
+					return
 				end
+				site.previews(cx3, setup, function(cx4, images)
+					if not waiting then
+						return
+					end
+					if #images > 0 then
+						panel.pictures(images)
+						for _, image in images do
+							setup["has_" .. image.name] = true
+						end
+					end
+					preview(cx4, setup)
+				end)
 			end)
 		else
 			panel.say("Nothing was changed", failed :: string)

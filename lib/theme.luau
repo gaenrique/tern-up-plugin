@@ -351,6 +351,22 @@ local function color(decoded: any, value: any): string?
 	return nil
 end
 
+-- Only literal colors go into the sample, never an author's CSS or selectors.
+function theme.sample(source: string): { [string]: string }
+	local bg, fg
+	if rules.theme_format(source) == "json" then
+		local decoded = tern.json.decode(source)
+		local terminal, colors = decoded.terminal or {}, decoded.colors or {}
+		bg = color(decoded, terminal.background) or color(decoded, (decoded.export or {}).pageBg) or color(decoded, colors.statusLineBg)
+		fg = color(decoded, terminal.foreground) or color(decoded, colors.text)
+	else
+		local css = source:gsub("/%*.-%*/", " ")
+		bg = color({}, css:match("%-%-tv%-bg%s*:%s*(#%x+)"))
+		fg = color({}, css:match("%-%-tv%-fg%s*:%s*(#%x+)"))
+	end
+	return { bg = if bg then "#" .. bg else nil, fg = if fg then "#" .. fg else nil }
+end
+
 -- By the lightness of the background in Oklab, where Tern draws the line at 0.6.
 local function json_is_light(source: string): boolean
 	local decoded = tern.json.decode(source)

@@ -70,6 +70,10 @@ end
 
 ---- Themes ----
 
+check("sample colors from CSS", theme.sample(":root { --tv-bg: #112233; --tv-fg: #abc; }"), { bg = "#112233", fg = "#aabbcc" })
+check("no expressions in sample colors", theme.sample(":root { --tv-bg: var(--base); --tv-fg: red; }"), {})
+check("sample colors from JSON", theme.sample('{"terminal":{"background":"#161718","foreground":"#ffeedd"}}'), { bg = "#161718", fg = "#ffeedd" })
+
 for i, case in cases(tern.getenv("TERN_UP_TEST_THEMES") or "themes.json").themes do
 	local problem = theme.problem(case.source)
 	-- The site also refuses colors that lead nowhere, which harm nobody: Tern uses its own instead.
@@ -180,6 +184,14 @@ local fine, why = site.check_setup(ID, setup())
 check("a good setup", why, nil)
 check("its side", fine and fine.theme and fine.theme.side, "dark")
 check("its plugins", fine and fine.plugins, { "Kit" })
+local thumb = `/img/{string.rep("a", 32)}-thumb.webp`
+for _, url in { site.address .. thumb, "https://example.org" .. thumb, site.address .. thumb .. "?x", site.address .. `/img/{string.rep("a", 32)}.webp`, 123 } do
+	local checked = site.check_setup(ID, setup(function(raw)
+		raw.screenshot_url = url
+	end))
+	check(`optional screenshot {url}`, checked ~= nil, true)
+	check(`only gallery thumbnails {url}`, checked and checked.screenshot_url, if url == site.address .. thumb then url else nil)
+end
 check("a comment that names us", site.check_setup(ID, setup(function(raw)
 	raw.theme.source = "/* from tern-up.dev, .tu-x */ :root{--virtu-al:1}"
 	raw.theme.sha256 = tern.sha256(raw.theme.source)

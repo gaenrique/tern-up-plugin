@@ -301,7 +301,7 @@ class Tern:
     def panel(self):
         """The text of the panel, "" without one."""
         # Part by part: Tern cuts long texts.
-        nodes = self.ctl("tree .tu-test, .tu-title, .tu-by, .tu-text, .tu-heading, .tu-change, .tu-box li, .tu-box button").get("nodes", [])
+        nodes = self.ctl("tree .tu-test, .tu-title, .tu-by, .tu-text, .tu-slider, .tu-heading, .tu-change, .tu-box li, .tu-box button").get("nodes", [])
         return " ".join(n.get("text", "") for n in nodes)
 
     def panels(self):

@@ -38,6 +38,8 @@ local function button(parent, item)
 		class = "tu-button" .. (if item.main then " main" else ""),
 		text = item.label,
 		disabled = item.off or nil,
+		["aria-label"] = item.description,
+		["aria-expanded"] = if item.expanded ~= nil then tostring(item.expanded) else nil,
 		-- Not `disabled`: clicks on it have to be noticed.
 		["aria-disabled"] = if item.waits then "true" else nil,
 		on = {
@@ -92,6 +94,44 @@ function draw.check(parent, key, block)
 		text = (if block.on then "☑  " else "☐  ") .. block.label,
 		on = { click = press(block.id) },
 	})
+end
+
+function draw.opacity(parent, key, block)
+	local box = kit.el(parent, key, "div", { class = "tu-opacity" })
+	local wallpaper
+	if block.sample then
+		local sample = kit.el(box, "sample", "div", {
+			class = "tu-sample",
+			["--tu-paper"] = block.sample.bg or (if block.light then "#fafafa" else "#18181e"),
+			["--tu-ink"] = block.sample.fg or (if block.light then "#222222" else "#eeeeee"),
+		})
+		wallpaper = kit.el(sample, "picture", "div", {
+			class = "tu-picture", ["data-name"] = "wallpaper", ["--tu-alpha"] = tostring(block.value / 100),
+		})
+		kit.el(sample, "line", "span", { class = "tu-line", text = "~/projects  main" })
+		kit.el(sample, "prompt", "span", { class = "tu-line", text = "❯ Sample terminal text" })
+	end
+	local row = kit.el(box, "controls", "div", { class = "tu-row" })
+	kit.el(row, "label", "span", { class = "tu-text", text = if kit.slider then "Opacity" else `Opacity  {block.value}%` })
+	button(row, { id = "lighter", label = "−", description = "Decrease background opacity", off = block.value == 0 })
+	if kit.slider then
+		kit.el(row, "slider", "div", {
+			class = "tu-slider",
+			slider = { label = "Background opacity", min = 0, max = 100, step = 1, value = block.value, unit = "%" },
+			on = {
+				-- Keep dragging on the drawing thread. Rebuild the install plan only on release.
+				step = function(ui, ev)
+					if wallpaper then
+						ui.attr(wallpaper.key, "--tu-alpha", tostring(tonumber(ev.value) / 100))
+					end
+				end,
+				change = function(ui, ev)
+					ui.send("opacity", "press", tostring(ev.value))
+				end,
+			},
+		})
+	end
+	button(row, { id = "stronger", label = "+", description = "Increase background opacity", off = block.value == 100 })
 end
 
 function draw.field(parent, key, block)

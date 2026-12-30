@@ -1,5 +1,5 @@
 """A stand-in for tern-up on this computer: setups to install, good and hostile, and a place to send drafts to."""
-import email, email.policy, hashlib, json, re, struct, threading, time
+import email, email.policy, hashlib, json, pathlib, re, struct, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN = "0123456789abcdef" * 4
@@ -16,6 +16,8 @@ def webp(width=1, height=1, extra=b""):
 
 
 BACKGROUND = webp(640, 400)
+SCREENSHOT = pathlib.Path(__file__).with_name("night-ferry.webp").read_bytes()
+WALLPAPER = pathlib.Path(__file__).with_name("wallpaper.webp").read_bytes()
 
 
 class Site:
@@ -68,7 +70,7 @@ class Site:
         self.address = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def setup(self, id, title="Night Ferry", theme=None, settings=None, background=None, plugins=(), **change):
+    def setup(self, id, title="Night Ferry", theme=None, settings=None, background=None, plugins=(), screenshot=None, wallpaper=None, **change):
         """Publishes a setup. `theme` is (name, format, source)."""
         raw = {
             "version": 1, "id": id, "revision": 1, "title": title, "author": {"name": "someone", "url": None},
@@ -80,6 +82,14 @@ class Site:
             key = sha(background)[:32] + ".webp"
             self.images[key] = background
             raw["background"] = {"url": f"{self.address}/img/{key}", "type": "image/webp", "size": len(background), "sha256": sha(background)}
+            if wallpaper is not None:
+                thumb = key.removesuffix(".webp") + "-thumb.webp"
+                self.images[thumb] = wallpaper
+                raw["background"]["preview_url"] = f"{self.address}/img/{thumb}"
+        if screenshot is not None:
+            key = sha(screenshot)[:32] + "-thumb.webp"
+            self.images[key] = screenshot
+            raw["screenshot_url"] = f"{self.address}/img/{key}"
         raw.update(change)
         self.setups[id] = raw
         return id

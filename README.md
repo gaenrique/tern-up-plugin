@@ -19,8 +19,11 @@ In Tern's command palette:
   its colors, is listed unless you switch it off. One that can change how Tern looks is asked about. Your other plugins
   stay off. No name of one that is off is sent, with one exception: the colors file you share keeps its own name, also when
   a plugin brought it.
-- **Install a theme** takes a link from tern-up: choose “Copy link” on a theme's page and paste it. You see what would
-  change, from what to what. Nothing changes before you choose Apply. If the theme has a colors file, you then have 30
+- **Install a theme** takes a link from tern-up: choose “Copy link” on a theme's page and paste it. The picture is the
+  author's screenshot. Adjust opacity with the slider where supported, or with − and +. The sample fades the wallpaper
+  behind fixed text. Colors and cropping are approximate. If pictures can't load, you can still install.
+  Untick **Use this background** to keep your picture and its settings. **View changes** shows the settings before and
+  after. Nothing changes before you choose Apply. If the theme has a colors file, you then have 30
   seconds to choose Keep it; otherwise Tern goes back by itself. **Keep this look** does the same as Keep it, by keyboard.
   Widgets of plugins that you don't have are left out, and it says which plugin they need.
 - **Undo the last install** goes back, one install at a time, also days later. What you changed yourself since then stays.
@@ -72,12 +75,13 @@ the way back, it says so, and Undo can be repeated. Undo never overwrites or del
 
 Only `https://tern-up.dev`, and only when you ask:
 
-- Install gets that one theme, and its background when you choose Apply. A link can get the theme too, but it can't
-  apply anything.
+- Install gets that one theme, a small screenshot and, when available, a small background preview.
+  A link can show this preview too, but it can't apply anything. Only Apply downloads the full background,
+  and only if you chose to use it.
 - Continue in Share sends what the panel shows, together with your system and Tern version. tern-up keeps that as a
   private draft for a short time.
 
-The plugin sends nothing to count what you do. But when you choose Apply on a theme with a background, tern-up.dev sees
+The plugin sends nothing to count what you do. But when you choose Apply with a background selected, tern-up.dev sees
 that picture being downloaded and adds one to the theme's public count; to count you only once, it keeps a scrambled
 code made from your IP address for about a day, not the address itself. The plugin never logs in or posts for you.
 

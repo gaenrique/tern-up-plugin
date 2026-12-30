@@ -180,7 +180,7 @@ function panel.pictures(pictures: { { name: string, bytes: string, info: any } }
 	local css = {}
 	for _, picture in pictures do
 		-- Padding goes by the width, so this keeps the picture's shape. Tern's CSS has no `aspect-ratio`.
-		local height = math.min(100, picture.info.height / picture.info.width * 100)
+		local height = if picture.name == "wallpaper" then 0 else math.min(100, picture.info.height / picture.info.width * 100)
 		table.insert(
 			css,
 			`.plugin-mount[data-plugin="tern-up"] .tu-picture[data-name="{picture.name}"] \{ padding-top: {string.format("%.2f", height)}%; `
