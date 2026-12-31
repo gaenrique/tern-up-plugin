@@ -1,7 +1,7 @@
 schema = 1
 id = "tern-up"
 name = "tern-up"
-version = "1.2.0"
+version = "1.3.0"
 description = "Share how your Tern looks on tern-up.dev, and install themes from there."
 icon = "image"
 host = "host.luau"

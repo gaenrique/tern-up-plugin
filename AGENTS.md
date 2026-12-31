@@ -117,7 +117,8 @@ Version 1 (`rules.api_version`); anything newer is answered with "update the plu
 | Address | Use |
 |---|---|
 | `GET /api/s/<id>?v=1` | A public setup: id, revision, title, author, theme, settings, background, plugins. 404 when it isn't public |
-| `GET /img/<32 hex>.webp` | Its background |
+| `GET /img/<32 hex>-thumb.webp` | Optional screenshot and wallpaper previews. The wallpaper key must match the full background. Never fetch the full picture for a preview |
+| `GET /img/<32 hex>.webp` | Its background, only on Apply with the background selected |
 | `POST /api/drafts?v=1` | Multipart: `image`, `themeName`, `themeCss` (CSS or JSON), `settingsJson`, `background`, `plugins`, `os`, `ternVersion`. 201 with `url` and `left_out`; errors have `error` and sometimes `fields` |
 | `/share#<64 hex>` | Where the person finishes the draft. Whoever opens it first gets it; gone after 30 minutes |
 | `/plugin?installed=1&links=1` | Tells the browser that links work, only on Linux and only when asked |

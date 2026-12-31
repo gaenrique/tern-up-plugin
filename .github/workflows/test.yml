@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  TERN: 1.0.4
+  TERN: 1.0.7
   STENCIL_GPU: cpu
   STENCIL_LOG: info
   PYTHONUTF8: 1
